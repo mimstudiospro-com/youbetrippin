@@ -1,0 +1,89 @@
+/**
+ * Public welcome page: explains what YouBeTrippin is, then points
+ * people at sign-in. No trip details here — those live behind the
+ * passcode.
+ */
+export default function WelcomePage() {
+  return (
+    <div className="rise">
+      <section className="py-10 text-center sm:py-14">
+        <p className="text-xs font-bold uppercase tracking-[0.25em] text-accent">
+          Plan trips together
+        </p>
+        <h1 className="mt-3 text-5xl font-black tracking-tight sm:text-6xl">
+          YouBe<span className="text-accent">Trippin</span>
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-ink-soft">
+          One place for your whole group to build a trip — the flights,
+          the days, the costs, the places you want to see. No group-chat
+          archaeology, no spreadsheet nobody opens.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="#/signin"
+            className="rounded-full bg-accent px-6 py-3 text-base font-bold text-white shadow-sm hover:bg-accent-deep"
+          >
+            Sign in with the passcode
+          </a>
+          <a
+            href="#/signin"
+            className="rounded-full border border-line bg-panel px-6 py-3 text-base font-bold text-ink hover:border-accent"
+          >
+            See the trips
+          </a>
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-line bg-panel p-5">
+          <p className="text-2xl font-black text-accent">1</p>
+          <h2 className="mt-2 text-lg font-extrabold">One admin sets the passcode</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+            The admin picks a passcode for the group and shares it with
+            the people planning the trip. Only they get in.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-line bg-panel p-5">
+          <p className="text-2xl font-black text-accent">2</p>
+          <h2 className="mt-2 text-lg font-extrabold">Everyone signs in</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+            The group signs in with that one passcode — no accounts, no
+            passwords, no app to install. Just the code.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-line bg-panel p-5">
+          <p className="text-2xl font-black text-accent">3</p>
+          <h2 className="mt-2 text-lg font-extrabold">Everyone builds the trip</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+            Flights, days, costs, places, playlists — anyone signed in
+            can add a trip and fill in the details, and everyone sees
+            the same plan.
+          </p>
+        </div>
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-line bg-panel-2 p-6">
+        <h2 className="text-lg font-extrabold">First up: Fortlandia</h2>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+          April 22–26, 2027 — five days in Fort Wayne and Detroit with
+          Brandon &amp; Melissa O&apos;Larey and Drew &amp; Darcie Kora.
+          Speaking assignments, Drew&apos;s hometown, and Brandon&apos;s
+          long-desired Detroit. The full plan is inside, behind the
+          passcode.
+        </p>
+        <a
+          href="#/signin"
+          className="mt-3 inline-block text-sm font-bold text-accent hover:text-accent-deep"
+        >
+          Sign in to see Fortlandia →
+        </a>
+      </section>
+
+      <p className="mt-8 text-center text-xs leading-relaxed text-ink-faint">
+        The passcode keeps the group private from casual visitors. It is
+        not bank-level security — don&apos;t put anything sensitive in a
+        trip.
+      </p>
+    </div>
+  );
+}
