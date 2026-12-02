@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { itineraryDayNumber, splitItineraryItem } from "../lib/itinerary";
+import { spotifyEmbedUrl, spotifyTrackId } from "../lib/spotify";
 import { deleteTrip, fetchTripBySlug, formatDateRange } from "../lib/trips";
-import type { TripRow } from "../lib/trips";
+import type { TripDay, TripRow } from "../lib/trips";
 
 function Section({
   title,
@@ -16,6 +18,58 @@ function Section({
         {children}
       </div>
     </section>
+  );
+}
+
+/** The itinerary as a vertical timeline: one node per day, joined by a
+ * spine, each day's events in order with their time as a chip. The
+ * item strings are rendered verbatim — only their leading time/label
+ * is pulled out for display. */
+function ItineraryTimeline({ days }: { days: TripDay[] }) {
+  return (
+    <div className="relative">
+      {/* The spine the day nodes hang from. */}
+      <div
+        aria-hidden="true"
+        className="absolute bottom-2 left-[15px] top-2 w-px bg-line"
+      />
+      <ol className="space-y-8">
+        {days.map((day, i) => (
+          <li key={i} className="relative pl-11">
+            <span
+              aria-hidden="true"
+              className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-black text-white ring-4 ring-panel"
+            >
+              {itineraryDayNumber(day.day, i + 1)}
+            </span>
+            <h3 className="text-base font-extrabold text-ink">
+              {day.day}
+              {day.title ? ` — ${day.title}` : ""}
+            </h3>
+            <ol className="mt-3 space-y-3">
+              {day.items.map((item, j) => {
+                const { label, text } = splitItineraryItem(item);
+                return (
+                  <li key={j} className="flex items-start gap-2.5">
+                    {label ? (
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep">
+                        {label}
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent/50"
+                      />
+                    )}
+                    <span className="min-w-0 flex-1">{text}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -155,21 +209,7 @@ export default function TripPage({ slug }: { slug: string }) {
 
       {d.itinerary && d.itinerary.length > 0 && (
         <Section title="Itinerary">
-          <div className="space-y-5">
-            {d.itinerary.map((day, i) => (
-              <div key={i}>
-                <h3 className="text-base font-extrabold text-ink">
-                  {day.day}
-                  {day.title ? ` — ${day.title}` : ""}
-                </h3>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {day.items.map((item, j) => (
-                    <li key={j}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <ItineraryTimeline days={d.itinerary} />
         </Section>
       )}
 
@@ -210,13 +250,32 @@ export default function TripPage({ slug }: { slug: string }) {
       {d.playlist && (
         <Section title={d.playlist.title || "Playlist"}>
           {d.playlist.note && <p className="text-ink-faint">{d.playlist.note}</p>}
-          {d.playlist.tracks.length > 0 && (
-            <ul className="list-disc space-y-1 pl-5">
-              {d.playlist.tracks.map((track, i) => (
-                <li key={i}>{track}</li>
-              ))}
-            </ul>
+          {d.playlist.tracks.some((track) => spotifyTrackId(track)) && (
+            <p>
+              These three are suggested openers to get it started — the
+              playlist is open for the group to add to.
+            </p>
           )}
+          <div className="space-y-4">
+            {d.playlist.tracks.map((track, i) => {
+              const id = spotifyTrackId(track);
+              if (!id) return <p key={i}>{track}</p>;
+              return (
+                <div key={i}>
+                  <p className="mb-1.5 font-bold text-ink">{track}</p>
+                  <iframe
+                    title={`Spotify: ${track}`}
+                    src={spotifyEmbedUrl(id)}
+                    className="h-[152px] w-full rounded-xl"
+                    frameBorder={0}
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    allowFullScreen
+                    loading="lazy"
+                  />
+                </div>
+              );
+            })}
+          </div>
         </Section>
       )}
 
