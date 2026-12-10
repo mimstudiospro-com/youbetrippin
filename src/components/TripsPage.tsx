@@ -37,14 +37,14 @@ export default function TripsPage() {
     <div className="rise">
       <div className="flex flex-wrap items-end justify-between gap-3 py-6">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Trips</h1>
+          <h1 className="break-words text-[clamp(1.75rem,5vw,1.875rem)] font-black leading-tight tracking-tight">Trips</h1>
           <p className="mt-1 text-sm text-ink-soft">
             Every trip your group is planning, in one place.
           </p>
         </div>
         <a
           href="#/trip/new"
-          className="rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white hover:bg-accent-deep"
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-transparent bg-accent px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-accent-deep"
         >
           + New trip
         </a>
@@ -72,21 +72,21 @@ export default function TripsPage() {
           </p>
           <a
             href="#/trip/new"
-            className="mt-4 inline-block rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white hover:bg-accent-deep"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-transparent bg-accent px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-accent-deep"
           >
             + Plan your first trip
           </a>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2">
           {trips.map((trip) => (
             <a
               key={trip.id}
               href={`#/trip/${trip.slug}`}
-              className="rise block rounded-2xl border border-line bg-panel p-5 transition hover:border-accent"
+              className="rise flex h-full min-w-0 flex-col rounded-2xl border border-line bg-panel p-5 transition hover:border-accent"
             >
               <div className="flex items-start justify-between gap-2">
-                <h2 className="text-xl font-extrabold tracking-tight">
+                <h2 className="min-w-0 break-words text-xl font-extrabold tracking-tight">
                   {trip.name}
                 </h2>
                 <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-bold text-accent-deep">
@@ -99,14 +99,14 @@ export default function TripsPage() {
                 </p>
               )}
               {trip.travelers && (
-                <p className="mt-1 text-sm text-ink-soft">{trip.travelers}</p>
+                <p className="mt-1 break-words text-sm text-ink-soft">{trip.travelers}</p>
               )}
               {trip.details.tagline && (
                 <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-faint">
                   {trip.details.tagline}
                 </p>
               )}
-              <span className="mt-3 inline-block text-sm font-bold text-accent">
+              <span className="mt-auto inline-block pt-3 text-sm font-bold text-accent">
                 Open the trip →
               </span>
             </a>

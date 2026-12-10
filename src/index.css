@@ -16,6 +16,7 @@
 
 html {
   background-color: var(--color-canvas);
+  overflow-x: clip;
 }
 
 body {
@@ -23,6 +24,49 @@ body {
   color: var(--color-ink);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  overflow-wrap: break-word;
+}
+
+/* Symmetry guards: fieldsets default to min-content width and can force
+   horizontal overflow; form controls must be allowed to shrink inside
+   flex/grid rows instead of pushing past the viewport. */
+fieldset {
+  min-width: 0;
+}
+
+input,
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* One shared control height so inputs, selects, and the small pill
+   buttons beside them line up in a row. Larger (py-3) controls keep
+   their taller height; this is only a floor. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select {
+  min-height: 2.5rem;
+}
+
+/* Long emails, URLs, and confirmation codes wrap instead of overflowing. */
+a {
+  overflow-wrap: anywhere;
+}
+
+img,
+iframe {
+  max-width: 100%;
+}
+
+/* 16px form text on phones stops iOS Safari zooming on focus. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* Subtle entrance for cards. */

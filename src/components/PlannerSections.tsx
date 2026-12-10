@@ -37,9 +37,9 @@ export function Section({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5">
+    <section className="min-w-0 rounded-2xl border border-line bg-panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
+        <h2 className="min-w-0 break-words text-lg font-extrabold tracking-tight">{title}</h2>
         {action}
       </div>
       <div className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
@@ -52,9 +52,9 @@ export function Section({
 const chipClass =
   "rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep";
 const smallBtn =
-  "rounded-full border border-line bg-panel px-3 py-1 text-xs font-bold hover:border-accent";
+  "inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-3 py-1 text-center text-xs font-bold hover:border-accent";
 const inputClass =
-  "rounded-xl border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent";
+  "min-w-0 max-w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent";
 
 function Empty({ text, slug }: { text: string; slug: string }) {
   return (
@@ -90,8 +90,8 @@ export function ReservationsSection({
         <ul className="divide-y divide-line">
           {sorted.map((r, i) => (
             <li key={r.id ?? i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5">
-              <span className={chipClass}>{r.type}</span>
-              <span className="font-bold text-ink">{r.title}</span>
+              <span className={`${chipClass} shrink-0`}>{r.type}</span>
+              <span className="min-w-0 break-words font-bold text-ink">{r.title}</span>
               {flightRouteLabel(r) && (
                 <span className="font-semibold">{flightRouteLabel(r)}</span>
               )}
@@ -100,15 +100,15 @@ export function ReservationsSection({
                 <span>→ lands {formatReservationWhen(r.arriveTime)}</span>
               )}
               {r.confirmation && (
-                <span className="font-mono text-xs font-bold">#{r.confirmation}</span>
+                <span className="break-all font-mono text-xs font-bold">#{r.confirmation}</span>
               )}
               {typeof r.cost === "number" && <span>{formatMoney(r.cost)}</span>}
               {r.link && (
-                <a href={r.link} target="_blank" rel="noreferrer" className="font-bold text-accent">
+                <a href={r.link} target="_blank" rel="noreferrer" className="break-all font-bold text-accent">
                   Manage ↗
                 </a>
               )}
-              {r.note && <span className="w-full text-ink-faint">{r.note}</span>}
+              {r.note && <span className="w-full break-words text-ink-faint">{r.note}</span>}
               {r.type === "flight" && (
                 <span className="no-print flex w-full flex-wrap items-center gap-2">
                   {flightStatusLinks(r).map((link) => (
@@ -210,7 +210,7 @@ export function PlacesSection({
               value={myName}
               onChange={(e) => setMyName(e.target.value)}
               placeholder="Your name (for votes)"
-              className={`${inputClass} w-44`}
+              className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:w-44`}
             />
             <span className="text-xs text-ink-faint">
               {visible.length} of {allPlaces.length} places
@@ -228,21 +228,21 @@ export function PlacesSection({
               return (
                 <li key={place.id ?? `${place.name}-${i}`} className="rounded-xl bg-panel-2/60 p-3">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="font-bold text-ink">{place.name}</span>
+                    <span className="min-w-0 break-words font-bold text-ink">{place.name}</span>
                     {place.category && <span className={chipClass}>{place.category}</span>}
                     <span className={chipClass}>
                       {(place.status ?? "want") === "visited" ? "visited ✓" : "want to go"}
                     </span>
                     {place.link && (
-                      <a href={place.link} target="_blank" rel="noreferrer" className="font-bold text-accent">
+                      <a href={place.link} target="_blank" rel="noreferrer" className="break-all font-bold text-accent">
                         Website ↗
                       </a>
                     )}
                   </div>
                   {place.address && (
-                    <p className="mt-1 text-ink-faint">{place.address}</p>
+                    <p className="mt-1 break-words text-ink-faint">{place.address}</p>
                   )}
-                  {place.note && <p className="mt-1">{place.note}</p>}
+                  {place.note && <p className="mt-1 break-words">{place.note}</p>}
                   <div className="no-print mt-2 flex flex-wrap items-center gap-2">
                     <a href={urls.google} target="_blank" rel="noreferrer" className={smallBtn}>
                       Google directions
@@ -263,7 +263,7 @@ export function PlacesSection({
                       {mine ? "★ You're interested" : "☆ I'm interested"}
                     </button>
                     {(place.interested ?? []).length > 0 && (
-                      <span className="text-xs font-semibold">
+                      <span className="min-w-0 break-words text-xs font-semibold">
                         {(place.interested ?? []).join(", ")}
                       </span>
                     )}
@@ -297,7 +297,7 @@ export function MapSection({ places, slug }: { places: TripPlace[]; slug: string
           />
           <ul className="space-y-1">
             {pinned.map((p, i) => (
-              <li key={p.id ?? i}>
+              <li key={p.id ?? i} className="min-w-0 break-words">
                 <span aria-hidden="true">📍 </span>
                 <a
                   href={directionsUrls(p).osm}
@@ -334,7 +334,7 @@ export function MapSection({ places, slug }: { places: TripPlace[]; slug: string
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search the map for a place…"
-          className={`${inputClass} min-w-52 flex-1`}
+          className={`${inputClass} min-w-0 flex-[1_1_13rem]`}
         />
         <a
           href={searchUrls.google}
@@ -412,15 +412,15 @@ export function BudgetSection({
           {summary.byCategory.length > 0 && (
             <ul className="space-y-1.5">
               {summary.byCategory.map((c) => (
-                <li key={c.category} className="flex items-center gap-3">
-                  <span className="w-28 shrink-0 font-semibold capitalize">{c.category}</span>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-panel-2" aria-hidden="true">
+                <li key={c.category} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 flex-1 break-words font-semibold capitalize sm:w-28 sm:flex-none">{c.category}</span>
+                  <span className="order-3 h-2 basis-full overflow-hidden rounded-full bg-panel-2 sm:order-none sm:min-w-0 sm:flex-1 sm:basis-auto" aria-hidden="true">
                     <span
                       className="block h-full rounded-full bg-teal"
                       style={{ width: `${(c.total / maxCat) * 100}%` }}
                     />
                   </span>
-                  <span className="w-24 shrink-0 text-right">{formatMoney(c.total)}</span>
+                  <span className="shrink-0 text-right tabular-nums sm:w-24">{formatMoney(c.total)}</span>
                 </li>
               ))}
             </ul>
@@ -428,13 +428,13 @@ export function BudgetSection({
           {expenses.length > 0 && (
             <ul className="divide-y divide-line">
               {expenses.map((e, i) => (
-                <li key={e.id ?? i} className="flex flex-wrap gap-x-3 gap-y-0.5 py-2">
-                  <span className="font-bold text-ink">{e.label}</span>
-                  <span>{formatMoney(e.amount)}</span>
+                <li key={e.id ?? i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
+                  <span className="min-w-0 flex-1 break-words font-bold text-ink">{e.label}</span>
+                  <span className="shrink-0 tabular-nums">{formatMoney(e.amount)}</span>
                   {e.category && <span className={chipClass}>{e.category}</span>}
                   {e.date && <span className="text-ink-faint">{e.date}</span>}
                   {e.paidBy && (
-                    <span className="text-ink-faint">
+                    <span className="w-full min-w-0 break-words text-ink-faint sm:w-auto">
                       paid by {e.paidBy}
                       {(e.splitWith ?? []).length > 0
                         ? ` · split ${(e.splitWith ?? []).join(", ")}`
@@ -452,7 +452,7 @@ export function BudgetSection({
                 {[...balances.entries()]
                   .sort((a, b) => b[1] - a[1])
                   .map(([name, amount]) => (
-                    <li key={name}>
+                    <li key={name} className="break-words">
                       {name}:{" "}
                       <strong className={amount < 0 ? "text-red-700" : "text-teal"}>
                         {amount >= 0 ? `is owed ${formatMoney(amount)}` : `owes ${formatMoney(-amount)}`}
@@ -465,7 +465,7 @@ export function BudgetSection({
                   <h3 className="mt-3 font-extrabold text-ink">Settle up</h3>
                   <ul className="mt-1 space-y-0.5">
                     {settlements.map((s, i) => (
-                      <li key={i}>
+                      <li key={i} className="break-words">
                         {s.from} pays {s.to}{" "}
                         <strong className="text-ink">{formatMoney(s.amount)}</strong>
                       </li>
@@ -521,7 +521,7 @@ export function ChecklistSection({
           </div>
           <ul className="space-y-1.5">
             {items.map((item, i) => (
-              <li key={item.id ?? i} className="flex items-center gap-2.5">
+              <li key={item.id ?? i} className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
                 <input
                   type="checkbox"
                   checked={Boolean(item.done)}
@@ -529,20 +529,20 @@ export function ChecklistSection({
                     onChange(items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))
                   }
                   aria-label={`Mark ${item.label} ${item.done ? "not done" : "done"}`}
-                  className="h-4 w-4 shrink-0 accent-[#0f766e]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#0f766e]"
                 />
-                <span className={item.done ? "text-ink-faint line-through" : "text-ink"}>
+                <span className={`min-w-0 flex-1 break-words ${item.done ? "text-ink-faint line-through" : "text-ink"}`}>
                   {item.label}
                 </span>
                 {item.category && <span className={chipClass}>{item.category}</span>}
-                {item.assignee && <span className="text-xs text-ink-faint">({item.assignee})</span>}
+                {item.assignee && <span className="break-words text-xs text-ink-faint">({item.assignee})</span>}
               </li>
             ))}
           </ul>
         </>
       )}
       <form
-        className="no-print flex gap-2 pt-1"
+        className="no-print flex items-stretch gap-2 pt-1"
         onSubmit={(e) => {
           e.preventDefault();
           const label = draft.trim();
@@ -556,7 +556,7 @@ export function ChecklistSection({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={`Add to ${title.toLowerCase()}…`}
-          className={`${inputClass} flex-1`}
+          className={`${inputClass} min-w-0 flex-1`}
         />
         <button type="submit" className={smallBtn}>
           Add
@@ -586,12 +586,12 @@ export function LinksSection({
           {links.length > 0 && (
             <ul className="space-y-1.5">
               {links.map((link, i) => (
-                <li key={i}>
+                <li key={i} className="min-w-0 break-words">
                   <a
                     href={link.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-bold text-accent"
+                    className="break-all font-bold text-accent"
                   >
                     {link.title || link.url} ↗
                   </a>
@@ -601,7 +601,7 @@ export function LinksSection({
             </ul>
           )}
           {notes.map((line, i) => (
-            <p key={i}>{line}</p>
+            <p key={i} className="break-words">{line}</p>
           ))}
         </>
       )}
@@ -626,11 +626,11 @@ export function SuggestionsSection({ trip }: { trip: TripRow }) {
       </p>
       <ul className="space-y-2.5">
         {suggestions.map((suggestion) => (
-          <li key={suggestion.id} className="flex items-start gap-2.5">
+          <li key={suggestion.id} className="flex min-w-0 items-start gap-2.5">
             <span className={`${chipClass} mt-0.5 shrink-0 capitalize`}>
               {suggestion.kind}
             </span>
-            <span>
+            <span className="min-w-0 break-words">
               <strong className="text-ink">{suggestion.title}.</strong>{" "}
               {suggestion.detail}
             </span>

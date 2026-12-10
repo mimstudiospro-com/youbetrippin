@@ -23,9 +23,9 @@ import { markUnlocked } from "../lib/passcode";
 import { supabaseConfigured } from "../lib/supabase";
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent";
+  "min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent";
 const smallBtn =
-  "rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-bold hover:border-accent disabled:opacity-50";
+  "inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-3 py-1.5 text-center text-xs font-bold hover:border-accent disabled:opacity-50";
 
 /** Current optional-account user, kept live via auth state changes. */
 export function useAccountUser(): AccountUser | null {
@@ -106,7 +106,7 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
       </p>
       {user ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className="text-sm font-bold">
+          <span className="min-w-0 break-all text-sm font-bold">
             Signed in as {user.email}
           </span>
           <button
@@ -166,7 +166,7 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
             <button
               type="submit"
               disabled={busy || !email.trim() || !password}
-              className="w-full rounded-full border border-line bg-panel px-6 py-3 text-base font-bold hover:border-accent disabled:opacity-50"
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line bg-panel px-6 py-3 text-center text-base font-bold hover:border-accent disabled:opacity-50"
             >
               {busy
                 ? "Working…"
@@ -177,7 +177,7 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
           </form>
           <button
             type="button"
-            className="mt-3 w-full rounded-full border border-line bg-panel px-6 py-3 text-base font-bold hover:border-accent disabled:opacity-50"
+            className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line bg-panel px-6 py-3 text-center text-base font-bold hover:border-accent disabled:opacity-50"
             disabled={busy}
             onClick={() => {
               setError(null);
@@ -267,7 +267,7 @@ export function MembersPanel({ slug }: { slug: string }) {
   }
 
   return (
-    <section className="no-print rounded-2xl border border-line bg-panel p-5">
+    <section className="no-print min-w-0 rounded-2xl border border-line bg-panel p-5">
       <h2 className="text-lg font-extrabold tracking-tight">Trip members</h2>
       <div className="mt-3 space-y-3 text-sm leading-relaxed text-ink-soft">
         {!user ? (
@@ -282,14 +282,14 @@ export function MembersPanel({ slug }: { slug: string }) {
           <p className="text-ink-faint">Loading members…</p>
         ) : !result.available ? (
           <p>
-            Signed in as <strong className="text-ink">{user.email}</strong>.
+            Signed in as <strong className="break-all text-ink">{user.email}</strong>.
             Trip members aren&apos;t set up yet (the members table still
             needs its one-time SQL) — passcode access is unaffected.
           </p>
         ) : (
           <>
             <p>
-              Signed in as <strong className="text-ink">{user.email}</strong>
+              Signed in as <strong className="break-all text-ink">{user.email}</strong>
               {result.myRole ? (
                 <>
                   {" "}· your role:{" "}
@@ -308,7 +308,7 @@ export function MembersPanel({ slug }: { slug: string }) {
                     key={member.id}
                     className="flex flex-wrap items-center gap-2 py-2"
                   >
-                    <span className="font-bold text-ink">{member.email}</span>
+                    <span className="min-w-0 flex-1 break-all font-bold text-ink">{member.email}</span>
                     {member.pending && (
                       <span className="text-xs font-semibold text-ink-faint">
                         invited — pending sign-in
@@ -325,7 +325,7 @@ export function MembersPanel({ slug }: { slug: string }) {
                               updateMemberRole(member.id, e.target.value as TripRole),
                             )
                           }
-                          className="rounded-xl border border-line bg-panel px-2 py-1 text-xs font-bold"
+                          className="min-w-0 rounded-xl border border-line bg-panel px-2 py-1 text-xs font-bold"
                         >
                           {TRIP_ROLES.map((role) => (
                             <option key={role} value={role}>
@@ -393,13 +393,13 @@ export function MembersPanel({ slug }: { slug: string }) {
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="Invite by email…"
-                  className="min-w-52 flex-1 rounded-xl border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent"
+                  className="min-w-0 flex-[1_1_13rem] rounded-xl border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent"
                 />
                 <select
                   aria-label="Invite role"
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as TripRole)}
-                  className="rounded-xl border border-line bg-panel px-2 py-2 text-sm font-bold"
+                  className="min-w-0 rounded-xl border border-line bg-panel px-2 py-2 text-sm font-bold"
                 >
                   {TRIP_ROLES.map((role) => (
                     <option key={role} value={role}>

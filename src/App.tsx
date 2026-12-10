@@ -66,23 +66,28 @@ export default function App() {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <header className="no-print border-b border-line bg-panel">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
-          <a href="#/" className="flex items-baseline gap-2">
-            <span className="text-2xl font-black tracking-tight">
-              YouBe<span className="text-accent">Trippin</span>
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
+          <div className="flex min-w-0 items-baseline gap-3">
+            <a href="#/" className="inline-flex min-h-10 shrink-0 items-center">
+              <span className="text-2xl font-black tracking-tight">
+                YouBe<span className="text-accent">Trippin</span>
+              </span>
+            </a>
+            <span className="hidden text-xs font-semibold uppercase tracking-[0.18em] text-ink-faint lg:inline">
+              Plan trips together
             </span>
-          </a>
-          <nav className="flex items-center gap-4 text-sm font-bold">
-            <a href="#/trips" className="text-ink-soft hover:text-accent">
+          </div>
+          <nav className="ml-auto flex flex-wrap items-center justify-end gap-x-4 text-sm font-bold">
+            <a href="#/trips" className="inline-flex min-h-10 items-center text-ink-soft hover:text-accent">
               Trips
             </a>
             {unlocked && (
-              <a href="#/admin" className="text-ink-soft hover:text-accent">
+              <a href="#/admin" className="inline-flex min-h-10 items-center text-ink-soft hover:text-accent">
                 Admin
               </a>
             )}
             {accountUser && (
-              <span className="hidden text-xs font-semibold text-ink-faint sm:inline">
+              <span className="hidden max-w-52 truncate text-xs font-semibold text-ink-faint lg:inline">
                 {accountUser.email}
               </span>
             )}
@@ -90,23 +95,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="text-ink-soft hover:text-accent"
+                className="inline-flex min-h-10 items-center text-ink-soft hover:text-accent"
               >
                 Sign out
               </button>
             ) : (
-              <a href="#/signin" className="text-ink-soft hover:text-accent">
+              <a href="#/signin" className="inline-flex min-h-10 items-center text-ink-soft hover:text-accent">
                 Sign in
               </a>
             )}
           </nav>
-          <span className="hidden w-full text-xs font-semibold uppercase tracking-[0.18em] text-ink-faint lg:block">
-            Plan trips together
-          </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-16">
+      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 pb-16">
         {route.view === "privacy" || route.view === "terms" ? (
           <LegalPage kind={route.view} />
         ) : gated ? (
@@ -117,7 +119,7 @@ export default function App() {
             </p>
             <a
               href="#/signin"
-              className="mt-4 inline-block rounded-full bg-accent px-6 py-3 text-base font-bold text-white hover:bg-accent-deep"
+              className="mt-4 inline-flex min-h-12 items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white hover:bg-accent-deep"
             >
               Sign in
             </a>
@@ -144,16 +146,16 @@ export default function App() {
       </main>
 
       <footer className="no-print border-t border-line bg-panel">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-ink-faint sm:flex-row">
+        <div className="mx-auto flex max-w-5xl flex-col flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 text-center text-sm text-ink-faint sm:flex-row sm:text-left">
           <span>
             <span className="font-black text-ink">YouBeTrippin</span> — plan
             trips together
           </span>
-          <span className="flex items-center gap-4">
-            <a href="#/privacy" className="font-bold text-ink-soft hover:text-accent">
+          <span className="flex flex-wrap items-center justify-center gap-x-4">
+            <a href="#/privacy" className="inline-flex min-h-10 items-center font-bold text-ink-soft hover:text-accent">
               Privacy
             </a>
-            <a href="#/terms" className="font-bold text-ink-soft hover:text-accent">
+            <a href="#/terms" className="inline-flex min-h-10 items-center font-bold text-ink-soft hover:text-accent">
               Terms
             </a>
             <span>© {new Date().getFullYear()} mimstudiospro</span>

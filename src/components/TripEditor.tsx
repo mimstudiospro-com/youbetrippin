@@ -44,7 +44,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       <span className="text-sm font-bold">{label}</span>
       {hint && <span className="block text-xs font-normal text-ink-faint">{hint}</span>}
       <span className="mt-1 block">{children}</span>
@@ -53,9 +53,9 @@ function Field({
 }
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent";
+  "min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent";
 const areaClass =
-  "w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base leading-relaxed outline-none focus:border-accent";
+  "min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base leading-relaxed outline-none focus:border-accent";
 
 /** Drop blank rows a structured editor may leave behind. */
 const cleanDays = (days: TripDay[]): TripDay[] =>
@@ -296,8 +296,8 @@ export default function TripEditor({ slug }: { slug: string | null }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl py-6">
-      <h1 className="text-3xl font-black tracking-tight">
+    <div className="mx-auto min-w-0 max-w-3xl py-6">
+      <h1 className="break-words text-[clamp(1.75rem,5vw,1.875rem)] font-black leading-tight tracking-tight">
         {editing ? "Edit trip" : "New trip"}
       </h1>
       <p className="mt-1 text-sm text-ink-soft">
@@ -311,7 +311,7 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         </div>
       )}
 
-      <form onSubmit={(e) => void handleSave(e)} className="mt-6 space-y-8">
+      <form onSubmit={(e) => void handleSave(e)} className="mt-6 min-w-0 space-y-8">
         <div className="space-y-5">
           <Field label="Trip name">
             <input
@@ -323,7 +323,7 @@ export default function TripEditor({ slug }: { slug: string | null }) {
             />
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <Field label="Start date">
               <input
                 type="date"
@@ -550,13 +550,13 @@ export default function TripEditor({ slug }: { slug: string | null }) {
           <button
             type="submit"
             disabled={busy}
-            className="rounded-full bg-accent px-6 py-3 text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50"
+            className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50 sm:flex-none"
           >
             {busy ? "Saving…" : editing ? "Save changes" : "Create trip"}
           </button>
           <a
             href={editing ? `#/trip/${slug}` : "#/trips"}
-            className="rounded-full border border-line bg-panel px-6 py-3 text-base font-bold hover:border-accent"
+            className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full border border-line bg-panel px-6 py-3 text-center text-base font-bold hover:border-accent sm:flex-none"
           >
             Cancel
           </a>

@@ -89,7 +89,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
   if (mode === "unconfigured") {
     return (
       <div className="mx-auto max-w-md py-10">
-        <h1 className="text-2xl font-black">Not set up yet</h1>
+        <h1 className="break-words text-[clamp(1.375rem,5vw,1.5rem)] font-black leading-tight">Not set up yet</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           The site isn&apos;t connected to its trip data yet — the setup
           step (tables + first passcode) still needs to run. Check back
@@ -102,7 +102,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
   if (mode === "setup") {
     return (
       <div className="mx-auto max-w-md py-10">
-        <h1 className="text-2xl font-black">Set the passcode</h1>
+        <h1 className="break-words text-[clamp(1.375rem,5vw,1.5rem)] font-black leading-tight">Set the passcode</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           You&apos;re the first one here — you&apos;re the admin. Pick a
           passcode for the group and share it with the people planning
@@ -117,7 +117,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
               autoComplete="off"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
+              className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
               placeholder="Something the group will remember"
             />
           </label>
@@ -128,7 +128,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
               autoComplete="off"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
+              className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
               placeholder="Type it again"
             />
           </label>
@@ -140,7 +140,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-full bg-accent px-6 py-3 text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50"
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50"
           >
             {busy ? "Saving…" : "Set the passcode"}
           </button>
@@ -151,7 +151,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <div className="mx-auto max-w-md py-10">
-      <h1 className="text-2xl font-black">Sign in</h1>
+      <h1 className="break-words text-[clamp(1.375rem,5vw,1.5rem)] font-black leading-tight">Sign in</h1>
       <p className="mt-2 text-sm leading-relaxed text-ink-soft">
         Enter the passcode your admin shared with you. It unlocks this
         tab — close the tab and you&apos;ll sign in again next time.
@@ -164,7 +164,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
             autoComplete="off"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
+            className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
             placeholder="The group's passcode"
           />
         </label>
@@ -176,7 +176,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-full bg-accent px-6 py-3 text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50"
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50"
         >
           {busy ? "Checking…" : "Sign in"}
         </button>

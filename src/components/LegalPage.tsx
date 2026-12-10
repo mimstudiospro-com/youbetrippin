@@ -4,7 +4,7 @@ function Contact() {
   return (
     <p>
       Questions? Email{" "}
-      <a href={`mailto:${CONTACT}`} className="font-bold text-accent underline underline-offset-4">
+      <a href={`mailto:${CONTACT}`} className="break-all font-bold text-accent underline underline-offset-4">
         {CONTACT}
       </a>
       .
@@ -15,8 +15,8 @@ function Contact() {
 export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
   const privacy = kind === "privacy";
   return (
-    <article className="mx-auto max-w-3xl pb-4 pt-12">
-      <h1 className="text-4xl font-black tracking-tight text-ink">
+    <article className="mx-auto min-w-0 max-w-3xl pb-4 pt-12">
+      <h1 className="break-words text-[clamp(2rem,7vw,2.25rem)] font-black leading-tight tracking-tight text-ink">
         {privacy ? "Privacy" : "Terms"}
       </h1>
       <p className="mt-2 text-sm text-ink-faint">

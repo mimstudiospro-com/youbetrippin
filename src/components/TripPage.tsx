@@ -25,7 +25,7 @@ import {
 import { MembersPanel } from "./AccountPanels";
 
 const toolbarBtn =
-  "rounded-full border border-line bg-panel px-4 py-2 text-sm font-bold hover:border-accent disabled:opacity-50";
+  "inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-4 py-2 text-center text-sm font-bold hover:border-accent disabled:opacity-50";
 
 function download(filename: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -62,7 +62,7 @@ function ItineraryTimeline({
             >
               {itineraryDayNumber(day.day, i + 1)}
             </span>
-            <h3 className="text-base font-extrabold text-ink">
+            <h3 className="break-words text-base font-extrabold text-ink">
               {day.day}
               {day.title ? ` — ${day.title}` : ""}
             </h3>
@@ -94,7 +94,7 @@ function ItineraryTimeline({
                         className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent/50"
                       />
                     )}
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 break-words">
                       {structured && label && (
                         <span className="mr-2 whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep">
                           {label}
@@ -233,12 +233,12 @@ export default function TripPage({ slug }: { slug: string }) {
   return (
     <div className="rise space-y-4 py-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <a href="#/trips" className="no-print text-sm font-bold text-accent">
+        <div className="min-w-0 flex-1">
+          <a href="#/trips" className="no-print inline-flex min-h-10 items-center text-sm font-bold text-accent">
             ← Trips
           </a>
-          <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">{trip.name}</h1>
-          <p className="mt-1 text-sm font-semibold text-ink-soft">
+          <h1 className="mt-1 break-words text-[clamp(1.875rem,6vw,2.25rem)] font-black leading-tight tracking-tight">{trip.name}</h1>
+          <p className="mt-1 break-words text-sm font-semibold text-ink-soft">
             {dateRange}
             {dateRange && trip.travelers ? " · " : ""}
             {trip.travelers}
@@ -247,7 +247,7 @@ export default function TripPage({ slug }: { slug: string }) {
             {statusLabel}
           </span>
           {d.tagline && (
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">{d.tagline}</p>
+            <p className="mt-3 max-w-2xl break-words text-sm leading-relaxed text-ink-soft">{d.tagline}</p>
           )}
         </div>
         <div className="no-print flex flex-wrap gap-2">
@@ -258,7 +258,7 @@ export default function TripPage({ slug }: { slug: string }) {
             type="button"
             onClick={() => void handleDelete()}
             disabled={deleting}
-            className="rounded-full border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 hover:border-red-400 disabled:opacity-50"
+            className="inline-flex min-h-10 items-center justify-center rounded-full border border-red-200 bg-red-50 px-4 py-2 text-center text-sm font-bold text-red-700 hover:border-red-400 disabled:opacity-50"
           >
             {deleting ? "Deleting…" : "Delete"}
           </button>
@@ -283,7 +283,7 @@ export default function TripPage({ slug }: { slug: string }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search itinerary, places, reservations, expenses…"
-          className="min-w-64 flex-1 rounded-full border border-line bg-panel px-4 py-2 text-sm outline-none focus:border-accent"
+          className="min-w-0 flex-[1_1_16rem] rounded-full border border-line bg-panel px-4 py-2 text-sm outline-none focus:border-accent"
         />
         {searching && (
           <>
@@ -339,7 +339,7 @@ export default function TripPage({ slug }: { slug: string }) {
         <Section title="Travel at a glance">
           <ul className="list-disc space-y-1 pl-5">
             {d.flights.map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i} className="break-words">{line}</li>
             ))}
           </ul>
         </Section>
@@ -348,7 +348,7 @@ export default function TripPage({ slug }: { slug: string }) {
       {!searching && d.travelNotes && d.travelNotes.length > 0 && (
         <Section title="Getting there">
           {d.travelNotes.map((line, i) => (
-            <p key={i}>{line}</p>
+            <p key={i} className="break-words">{line}</p>
           ))}
         </Section>
       )}
@@ -402,7 +402,7 @@ export default function TripPage({ slug }: { slug: string }) {
         <Section title="Accommodations">
           <ul className="list-disc space-y-1 pl-5">
             {d.accommodations.map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i} className="break-words">{line}</li>
             ))}
           </ul>
         </Section>
@@ -413,9 +413,9 @@ export default function TripPage({ slug }: { slug: string }) {
           {d.costNote && <p className="text-ink-faint">{d.costNote}</p>}
           <dl className="divide-y divide-line">
             {d.costs.map((cost, i) => (
-              <div key={i} className="flex flex-wrap justify-between gap-2 py-2">
-                <dt className="font-bold text-ink">{cost.label}</dt>
-                <dd>{cost.value}</dd>
+              <div key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2">
+                <dt className="min-w-0 flex-1 break-words font-bold text-ink">{cost.label}</dt>
+                <dd className="min-w-0 break-words text-right">{cost.value}</dd>
               </div>
             ))}
           </dl>
@@ -451,7 +451,7 @@ export default function TripPage({ slug }: { slug: string }) {
         <Section title="Things to confirm">
           <ul className="list-disc space-y-1 pl-5">
             {d.thingsToConfirm.map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i} className="break-words">{line}</li>
             ))}
           </ul>
         </Section>
@@ -469,10 +469,10 @@ export default function TripPage({ slug }: { slug: string }) {
           <div className="space-y-4">
             {d.playlist.tracks.map((track, i) => {
               const id = spotifyTrackId(track);
-              if (!id) return <p key={i}>{track}</p>;
+              if (!id) return <p key={i} className="break-all">{track}</p>;
               return (
                 <div key={i}>
-                  <p className="mb-1.5 font-bold text-ink">{track}</p>
+                  <p className="mb-1.5 break-words font-bold text-ink">{track}</p>
                   <iframe
                     title={`Spotify: ${track}`}
                     src={spotifyEmbedUrl(id)}
@@ -497,7 +497,7 @@ export default function TripPage({ slug }: { slug: string }) {
               <h3 className="font-extrabold text-ink">Some reading before our trip</h3>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {d.bonus.reading.map((line, i) => (
-                  <li key={i}>{line}</li>
+                  <li key={i} className="break-words">{line}</li>
                 ))}
               </ul>
             </div>
@@ -505,7 +505,7 @@ export default function TripPage({ slug }: { slug: string }) {
           {d.bonus.places.length > 0 && (
             <ul className="space-y-2">
               {d.bonus.places.map((place, i) => (
-                <li key={i}>
+                <li key={i} className="break-words">
                   <span className="font-bold text-ink">{place.name}</span>
                   {place.note ? ` — ${place.note}` : ""}
                 </li>

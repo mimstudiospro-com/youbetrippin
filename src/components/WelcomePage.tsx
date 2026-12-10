@@ -10,7 +10,7 @@ export default function WelcomePage() {
         <p className="text-xs font-bold uppercase tracking-[0.25em] text-accent">
           Plan trips together
         </p>
-        <h1 className="mt-3 text-5xl font-black tracking-tight sm:text-6xl">
+        <h1 className="mt-3 break-words text-[clamp(2.75rem,12vw,3.75rem)] font-black leading-none tracking-tight">
           YouBe<span className="text-accent">Trippin</span>
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-ink-soft">
@@ -18,24 +18,24 @@ export default function WelcomePage() {
           the days, the costs, the places you want to see. No group-chat
           archaeology, no spreadsheet nobody opens.
         </p>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <div className="mx-auto mt-7 grid w-full max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
           <a
             href="#/signin"
-            className="rounded-full bg-accent px-6 py-3 text-base font-bold text-white shadow-sm hover:bg-accent-deep"
+            className="inline-flex min-h-12 items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white shadow-sm hover:bg-accent-deep"
           >
             Sign in with the passcode
           </a>
           <a
             href="#/signin"
-            className="rounded-full border border-line bg-panel px-6 py-3 text-base font-bold text-ink hover:border-accent"
+            className="inline-flex min-h-12 items-center justify-center rounded-full border border-line bg-panel px-6 py-3 text-center text-base font-bold text-ink hover:border-accent"
           >
             See the trips
           </a>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-line bg-panel p-5">
+      <section className="grid auto-rows-fr gap-4 sm:grid-cols-3">
+        <div className="h-full min-w-0 rounded-2xl border border-line bg-panel p-5">
           <p className="text-2xl font-black text-accent">1</p>
           <h2 className="mt-2 text-lg font-extrabold">One admin sets the passcode</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
@@ -43,7 +43,7 @@ export default function WelcomePage() {
             the people planning the trip. Only they get in.
           </p>
         </div>
-        <div className="rounded-2xl border border-line bg-panel p-5">
+        <div className="h-full min-w-0 rounded-2xl border border-line bg-panel p-5">
           <p className="text-2xl font-black text-accent">2</p>
           <h2 className="mt-2 text-lg font-extrabold">Everyone signs in</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
@@ -53,7 +53,7 @@ export default function WelcomePage() {
             it&apos;s optional.
           </p>
         </div>
-        <div className="rounded-2xl border border-line bg-panel p-5">
+        <div className="h-full min-w-0 rounded-2xl border border-line bg-panel p-5">
           <p className="text-2xl font-black text-accent">3</p>
           <h2 className="mt-2 text-lg font-extrabold">Everyone builds the trip</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
@@ -75,7 +75,7 @@ export default function WelcomePage() {
         </p>
         <a
           href="#/signin"
-          className="mt-3 inline-block text-sm font-bold text-accent hover:text-accent-deep"
+          className="mt-3 inline-flex min-h-10 items-center text-sm font-bold text-accent hover:text-accent-deep"
         >
           Sign in to see Fortlandia →
         </a>

@@ -31,10 +31,12 @@ import type {
   TripReservation,
 } from "../lib/types";
 
+// No w-full here: every call site states its own width (w-full, w-40,
+// flex-1, …) so the two never fight over the same property.
 const inputClass =
-  "w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent";
+  "min-w-0 max-w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent";
 const smallBtn =
-  "rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-bold hover:border-accent disabled:opacity-40";
+  "inline-flex min-h-10 items-center justify-center rounded-full border border-line bg-panel px-3 py-1.5 text-center text-xs font-bold hover:border-accent disabled:opacity-40";
 const rowClass = "rounded-2xl border border-line bg-panel-2/50 p-3 space-y-2";
 
 export function EditorBlock({
@@ -47,8 +49,8 @@ export function EditorBlock({
   children: React.ReactNode;
 }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="text-base font-extrabold">{title}</legend>
+    <fieldset className="min-w-0 space-y-3">
+      <legend className="max-w-full break-words text-base font-extrabold">{title}</legend>
       {hint && <p className="-mt-2 text-xs text-ink-faint">{hint}</p>}
       {children}
     </fieldset>
@@ -127,14 +129,14 @@ export function ItineraryEditor({
               value={day.day}
               onChange={(e) => patchDay(dayIndex, { day: e.target.value })}
               placeholder="Thursday, April 22"
-              className={`${inputClass} min-w-40 flex-1 font-bold`}
+              className={`${inputClass} min-w-0 flex-[1_1_10rem] font-bold`}
             />
             <input
               aria-label="Day title"
               value={day.title}
               onChange={(e) => patchDay(dayIndex, { title: e.target.value })}
               placeholder="Day title"
-              className={`${inputClass} min-w-40 flex-1`}
+              className={`${inputClass} min-w-0 flex-[1_1_10rem]`}
             />
             <input
               aria-label="Day date"
@@ -161,7 +163,7 @@ export function ItineraryEditor({
                   aria-label="Done"
                   checked={Boolean(item.done)}
                   onChange={() => patchItem(dayIndex, itemIndex, { done: !item.done })}
-                  className="mt-2.5 h-4 w-4 shrink-0 accent-[#0f766e]"
+                  className="mt-3 h-4 w-4 shrink-0 accent-[#0f766e]"
                 />
                 <input
                   aria-label="Time"
@@ -175,7 +177,7 @@ export function ItineraryEditor({
                   value={item.title}
                   onChange={(e) => patchItem(dayIndex, itemIndex, { title: e.target.value })}
                   placeholder="What's happening"
-                  className={`${inputClass} min-w-48 flex-1`}
+                  className={`${inputClass} min-w-0 flex-[1_1_12rem]`}
                 />
                 <select
                   aria-label="Category"
@@ -205,7 +207,7 @@ export function ItineraryEditor({
                   value={item.note ?? ""}
                   onChange={(e) => patchItem(dayIndex, itemIndex, { note: e.target.value || undefined })}
                   placeholder="Note (optional)"
-                  className={`${inputClass} ml-6 min-w-48 flex-1`}
+                  className={`${inputClass} ml-6 min-w-0 flex-[1_1_12rem]`}
                 />
               </div>
             );
@@ -344,7 +346,7 @@ function PlaceSearchAdd({ onAdd }: { onAdd: (place: TripPlace) => void }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search for a place to add (name, café, museum…)"
-        className={inputClass}
+        className={`${inputClass} w-full`}
       />
       {searching && <p className="text-xs text-ink-faint">Searching…</p>}
       {failed && (
@@ -374,9 +376,9 @@ function PlaceSearchAdd({ onAdd }: { onAdd: (place: TripPlace) => void }) {
                   setResults([]);
                 }}
               >
-                <span className="block text-sm font-bold text-ink">{result.name}</span>
+                <span className="block break-words text-sm font-bold text-ink">{result.name}</span>
                 {result.address && (
-                  <span className="block text-xs text-ink-faint">{result.address}</span>
+                  <span className="block break-words text-xs text-ink-faint">{result.address}</span>
                 )}
               </button>
             </li>
@@ -414,7 +416,7 @@ export function PlacesEditor({
               value={place.name}
               onChange={(e) => patch(i, { name: e.target.value })}
               placeholder="Place name"
-              className={`${inputClass} min-w-44 flex-1 font-bold`}
+              className={`${inputClass} min-w-0 flex-[1_1_11rem] font-bold`}
             />
             <select
               aria-label="Category"
@@ -452,14 +454,14 @@ export function PlacesEditor({
             value={place.note}
             onChange={(e) => patch(i, { note: e.target.value })}
             placeholder="Why it's on the list"
-            className={inputClass}
+            className={`${inputClass} w-full`}
           />
           <input
             aria-label="Address"
             value={place.address ?? ""}
             onChange={(e) => patch(i, { address: e.target.value || undefined })}
             placeholder="Address (filled by place search)"
-            className={inputClass}
+            className={`${inputClass} w-full`}
           />
           <div className="flex flex-wrap gap-2">
             <input
@@ -467,7 +469,7 @@ export function PlacesEditor({
               value={place.link ?? ""}
               onChange={(e) => patch(i, { link: e.target.value || undefined })}
               placeholder="https://…"
-              className={`${inputClass} min-w-48 flex-1`}
+              className={`${inputClass} min-w-0 flex-[1_1_12rem]`}
             />
             <CoordInput
               label="Latitude"
@@ -483,7 +485,7 @@ export function PlacesEditor({
             />
           </div>
           {(place.interested ?? []).length > 0 && (
-            <p className="text-xs text-ink-faint">
+            <p className="break-words text-xs text-ink-faint">
               Interested: {(place.interested ?? []).join(", ")}
             </p>
           )}
@@ -538,7 +540,7 @@ function SplitWithInput({
         );
       }}
       placeholder="Split with (names, comma-separated)"
-      className={`${inputClass} min-w-56 flex-1`}
+      className={`${inputClass} min-w-0 flex-[1_1_14rem]`}
     />
   );
 }
@@ -563,7 +565,7 @@ export function ExpensesEditor({
       title="Budget & expenses"
       hint="Who paid, and who shares each cost (comma-separated names). Leave the split empty if the payer covers it alone."
     >
-      <label className="block max-w-52">
+      <label className="block w-full max-w-52">
         <span className="text-sm font-bold">Total budget ($)</span>
         <input
           type="number"
@@ -572,11 +574,11 @@ export function ExpensesEditor({
           value={budgetTotal}
           onChange={(e) => onBudgetChange(e.target.value)}
           placeholder="e.g. 2000"
-          className={`${inputClass} mt-1`}
+          className={`${inputClass} mt-1 w-full`}
         />
       </label>
       {travelerNames.length > 0 && (
-        <p className="text-xs text-ink-faint">Travelers: {travelerNames.join(", ")}</p>
+        <p className="break-words text-xs text-ink-faint">Travelers: {travelerNames.join(", ")}</p>
       )}
       {expenses.map((expense, i) => (
         <div key={expense.id ?? i} className={rowClass}>
@@ -586,7 +588,7 @@ export function ExpensesEditor({
               value={expense.label}
               onChange={(e) => patch(i, { label: e.target.value })}
               placeholder="Flights, dinner, fuel…"
-              className={`${inputClass} min-w-44 flex-1 font-bold`}
+              className={`${inputClass} min-w-0 flex-[1_1_11rem] font-bold`}
             />
             <input
               aria-label="Amount"
@@ -596,7 +598,7 @@ export function ExpensesEditor({
               value={expense.amount || ""}
               onChange={(e) => patch(i, { amount: Number(e.target.value) || 0 })}
               placeholder="$"
-              className={`${inputClass} w-28`}
+              className={`${inputClass} w-28 shrink-0`}
             />
             <select
               aria-label="Category"
@@ -616,7 +618,7 @@ export function ExpensesEditor({
               type="date"
               value={expense.date ?? ""}
               onChange={(e) => patch(i, { date: e.target.value || undefined })}
-              className={`${inputClass} w-40`}
+              className={`${inputClass} w-full sm:w-40`}
             />
             <RowButtons
               label="expense"
@@ -629,7 +631,7 @@ export function ExpensesEditor({
               value={expense.paidBy ?? ""}
               onChange={(e) => patch(i, { paidBy: e.target.value || undefined })}
               placeholder="Paid by"
-              className={`${inputClass} w-40`}
+              className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:w-40`}
             />
             <SplitWithInput
               value={expense.splitWith ?? []}
@@ -692,21 +694,21 @@ export function ChecklistEditor({
             value={item.label}
             onChange={(e) => patch(i, { label: e.target.value })}
             placeholder="Item"
-            className={`${inputClass} min-w-44 flex-1`}
+            className={`${inputClass} min-w-0 flex-[1_1_11rem]`}
           />
           <input
             aria-label="Assignee"
             value={item.assignee ?? ""}
             onChange={(e) => patch(i, { assignee: e.target.value || undefined })}
             placeholder="Who"
-            className={`${inputClass} w-32`}
+            className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:w-32`}
           />
           <input
             aria-label="Category"
             value={item.category ?? ""}
             onChange={(e) => patch(i, { category: e.target.value || undefined })}
             placeholder="Category"
-            className={`${inputClass} w-32`}
+            className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:w-32`}
           />
           <RowButtons
             label="checklist item"
@@ -769,14 +771,14 @@ export function ReservationsEditor({
               value={r.title}
               onChange={(e) => patch(i, { title: e.target.value })}
               placeholder="Delta EWR → DTW"
-              className={`${inputClass} min-w-48 flex-1 font-bold`}
+              className={`${inputClass} min-w-0 flex-[1_1_12rem] font-bold`}
             />
             <input
               aria-label="Date and time"
               type="datetime-local"
               value={r.when?.includes("T") ? r.when : r.when ? `${r.when}T12:00` : ""}
               onChange={(e) => patch(i, { when: e.target.value || undefined })}
-              className={`${inputClass} w-56`}
+              className={`${inputClass} w-full sm:w-56`}
             />
             <RowButtons
               label="reservation"
@@ -808,7 +810,7 @@ export function ReservationsEditor({
               value={r.link ?? ""}
               onChange={(e) => patch(i, { link: e.target.value || undefined })}
               placeholder="https://… (manage booking)"
-              className={`${inputClass} min-w-48 flex-1`}
+              className={`${inputClass} min-w-0 flex-[1_1_12rem]`}
             />
           </div>
           {r.type === "flight" && (
@@ -853,7 +855,7 @@ export function ReservationsEditor({
                 maxLength={3}
                 className={`${inputClass} w-28 uppercase`}
               />
-              <label className="text-xs font-bold text-ink-faint">
+              <label className="min-w-0 flex-1 text-xs font-bold text-ink-faint sm:flex-none">
                 Departs
                 <input
                   aria-label="Departure time"
@@ -865,10 +867,10 @@ export function ReservationsEditor({
                       when: e.target.value || r.when,
                     })
                   }
-                  className={`${inputClass} mt-0.5 w-56`}
+                  className={`${inputClass} mt-0.5 w-full sm:w-56`}
                 />
               </label>
-              <label className="text-xs font-bold text-ink-faint">
+              <label className="min-w-0 flex-1 text-xs font-bold text-ink-faint sm:flex-none">
                 Arrives
                 <input
                   aria-label="Arrival time"
@@ -877,7 +879,7 @@ export function ReservationsEditor({
                   onChange={(e) =>
                     patch(i, { arriveTime: e.target.value || undefined })
                   }
-                  className={`${inputClass} mt-0.5 w-56`}
+                  className={`${inputClass} mt-0.5 w-full sm:w-56`}
                 />
               </label>
               <p className="w-full text-xs text-ink-faint">
@@ -892,7 +894,7 @@ export function ReservationsEditor({
             value={r.note ?? ""}
             onChange={(e) => patch(i, { note: e.target.value || undefined })}
             placeholder="Note"
-            className={inputClass}
+            className={`${inputClass} w-full`}
           />
         </div>
       ))}
@@ -927,21 +929,21 @@ export function LinksEditor({
             value={link.title}
             onChange={(e) => patch(i, { title: e.target.value })}
             placeholder="Title"
-            className={`${inputClass} w-44`}
+            className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:w-44`}
           />
           <input
             aria-label="URL"
             value={link.url}
             onChange={(e) => patch(i, { url: e.target.value })}
             placeholder="https://…"
-            className={`${inputClass} min-w-52 flex-1`}
+            className={`${inputClass} min-w-0 flex-[1_1_13rem]`}
           />
           <input
             aria-label="Note"
             value={link.note ?? ""}
             onChange={(e) => patch(i, { note: e.target.value || undefined })}
             placeholder="Note"
-            className={`${inputClass} w-44`}
+            className={`${inputClass} min-w-0 flex-1 sm:flex-none sm:w-44`}
           />
           <RowButtons label="link" onRemove={() => onChange(links.filter((_, j) => j !== i))} />
         </div>
@@ -1000,7 +1002,7 @@ export function PasteImport({
         value={confirmationText}
         onChange={(e) => setConfirmationText(e.target.value)}
         placeholder="Paste a flight/hotel/car confirmation…"
-        className={inputClass}
+        className={`${inputClass} w-full`}
       />
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -1041,7 +1043,7 @@ export function PasteImport({
         value={placesText}
         onChange={(e) => setPlacesText(e.target.value)}
         placeholder={"Paste places, one per line:\nPenny Drip — espresso martinis\nDetroit Institute of Arts"}
-        className={inputClass}
+        className={`${inputClass} w-full`}
       />
       <div>
         <button

@@ -117,7 +117,7 @@ export default function AdminPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8 py-6">
       <div>
-        <h1 className="text-3xl font-black tracking-tight">Admin</h1>
+        <h1 className="break-words text-[clamp(1.75rem,5vw,1.875rem)] font-black leading-tight tracking-tight">Admin</h1>
         <p className="mt-1 text-sm text-ink-soft">
           The passcode and the admins list for this site. Share the
           passcode only with the people planning trips with you.
@@ -138,7 +138,7 @@ export default function AdminPage() {
               autoComplete="off"
               value={currentCode}
               onChange={(e) => setCurrentCode(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
+              className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
             />
           </label>
           <label className="block">
@@ -148,7 +148,7 @@ export default function AdminPage() {
               autoComplete="off"
               value={nextCode}
               onChange={(e) => setNextCode(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
+              className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
             />
           </label>
           <label className="block">
@@ -158,7 +158,7 @@ export default function AdminPage() {
               autoComplete="off"
               value={nextConfirm}
               onChange={(e) => setNextConfirm(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
+              className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
             />
           </label>
           {passError && (
@@ -174,7 +174,7 @@ export default function AdminPage() {
           <button
             type="submit"
             disabled={busy}
-            className="rounded-full bg-accent px-6 py-2.5 text-sm font-bold text-white hover:bg-accent-deep disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-transparent bg-accent px-6 py-2.5 text-center text-sm font-bold text-white hover:bg-accent-deep disabled:opacity-50"
           >
             {busy ? "Saving…" : "Change passcode"}
           </button>
@@ -193,12 +193,12 @@ export default function AdminPage() {
               key={name}
               className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel-2 px-4 py-2.5"
             >
-              <span className="text-sm font-bold">{name}</span>
+              <span className="min-w-0 flex-1 break-words text-sm font-bold">{name}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveAdmin(name)}
                 disabled={busy || admins.length <= 1}
-                className="text-sm font-bold text-red-700 hover:text-red-900 disabled:opacity-40"
+                className="inline-flex min-h-10 shrink-0 items-center text-sm font-bold text-red-700 hover:text-red-900 disabled:opacity-40"
               >
                 Remove
               </button>
@@ -216,7 +216,7 @@ export default function AdminPage() {
           <button
             type="submit"
             disabled={busy}
-            className="shrink-0 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white hover:bg-accent-deep disabled:opacity-50"
+            className="inline-flex min-h-[2.875rem] shrink-0 items-center justify-center rounded-full border border-transparent bg-accent px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-accent-deep disabled:opacity-50"
           >
             Add
           </button>
