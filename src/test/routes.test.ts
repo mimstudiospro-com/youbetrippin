@@ -12,6 +12,8 @@ describe("parseHash", () => {
     expect(parseHash("#/signin")).toEqual({ view: "signin" });
     expect(parseHash("#/trips")).toEqual({ view: "trips" });
     expect(parseHash("#/admin")).toEqual({ view: "admin" });
+    expect(parseHash("#/privacy")).toEqual({ view: "privacy" });
+    expect(parseHash("#/terms")).toEqual({ view: "terms" });
   });
 
   it("parses trip detail and edit routes", () => {

@@ -8,7 +8,9 @@ export type Route =
   | { view: "trip"; slug: string }
   | { view: "trip-new" }
   | { view: "trip-edit"; slug: string }
-  | { view: "admin" };
+  | { view: "admin" }
+  | { view: "privacy" }
+  | { view: "terms" };
 
 const SLUG = "[a-z0-9-]+";
 
@@ -23,5 +25,7 @@ export function parseHash(hash: string): Route {
   match = path.match(new RegExp(`^trip/(${SLUG})$`));
   if (match) return { view: "trip", slug: match[1] };
   if (path === "admin") return { view: "admin" };
+  if (path === "privacy") return { view: "privacy" };
+  if (path === "terms") return { view: "terms" };
   return { view: "home" };
 }

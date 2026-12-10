@@ -8,6 +8,7 @@ import TripsPage from "./components/TripsPage";
 import TripPage from "./components/TripPage";
 import TripEditor from "./components/TripEditor";
 import AdminPage from "./components/AdminPage";
+import LegalPage from "./components/LegalPage";
 
 function routeFromHash(): Route {
   return parseHash(window.location.hash);
@@ -85,7 +86,9 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pb-16">
-        {gated ? (
+        {route.view === "privacy" || route.view === "terms" ? (
+          <LegalPage kind={route.view} />
+        ) : gated ? (
           <div className="py-16 text-center">
             <p className="text-lg font-extrabold">Sign in first</p>
             <p className="mt-1 text-sm text-ink-soft">
@@ -125,7 +128,15 @@ export default function App() {
             <span className="font-black text-ink">YouBeTrippin</span> — plan
             trips together
           </span>
-          <span>© {new Date().getFullYear()} YouBeTrippin</span>
+          <span className="flex items-center gap-4">
+            <a href="#/privacy" className="font-bold text-ink-soft hover:text-accent">
+              Privacy
+            </a>
+            <a href="#/terms" className="font-bold text-ink-soft hover:text-accent">
+              Terms
+            </a>
+            <span>© {new Date().getFullYear()} mimstudiospro</span>
+          </span>
         </div>
       </footer>
     </div>
