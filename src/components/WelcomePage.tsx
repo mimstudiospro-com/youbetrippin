@@ -47,8 +47,10 @@ export default function WelcomePage() {
           <p className="text-2xl font-black text-accent">2</p>
           <h2 className="mt-2 text-lg font-extrabold">Everyone signs in</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-            The group signs in with that one passcode — no accounts, no
-            passwords, no app to install. Just the code.
+            The group signs in with that one passcode — no app to
+            install, just the code. Prefer an account? The same
+            mimstudiospro.com sign-in (email or Google) works too, and
+            it&apos;s optional.
           </p>
         </div>
         <div className="rounded-2xl border border-line bg-panel p-5">

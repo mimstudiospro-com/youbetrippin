@@ -78,11 +78,20 @@ keeps casual visitors out. Don't put anything sensitive in a trip.
    gracefully ("members aren't set up yet") and passcode access is
    unaffected. Roles are recorded/shown but do not yet hard-block
    editing — trips remain behind the passcode soft gate.
-2. **Auth redirect URL** — in the main project's Supabase Auth
-   settings, add `https://youbetrippin.mimstudiospro.com/**` to the
+2. **Auth redirect URLs** — in the main project's Supabase Auth
+   settings (Authentication → URL Configuration), add these to the
    redirect allowlist so Google OAuth (and email confirmation links)
-   can return to this site. Email/password sign-up behavior follows
-   the main project's existing Auth settings.
+   can return to this site. Leave the Site URL as the main site.
+   - `https://youbetrippin.mimstudiospro.com/` (exact return target —
+     the app sends `redirectTo`/`emailRedirectTo` as origin + `/`)
+   - `https://youbetrippin.mimstudiospro.com/**` (wildcard cover)
+   - `http://localhost:5173/**` (only for local `npm run dev` testing)
+
+   Email/password sign-in needs no redirect entry. Sign-up behavior
+   (email confirmation on/off) follows the main project's existing
+   Auth settings. Sessions persist in the browser
+   (`persistSession: true`, PKCE flow) and unlock the tab like the
+   passcode does; the passcode path never depends on an account.
 
 ### AI suggestions Edge Function (optional, not wired to UI)
 
