@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { mergeDetails, parseTravelerNames } from "../lib/planner";
+import { mergeImportedItinerary } from "../lib/importer";
+import { MembersPanel } from "./AccountPanels";
 import {
   createTrip,
   fetchTripBySlug,
@@ -303,6 +305,12 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         what the group sees.
       </p>
 
+      {editing && slug && (
+        <div className="mt-6">
+          <MembersPanel slug={slug} />
+        </div>
+      )}
+
       <form onSubmit={(e) => void handleSave(e)} className="mt-6 space-y-8">
         <div className="space-y-5">
           <Field label="Trip name">
@@ -372,6 +380,12 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         <PasteImport
           onReservation={(reservation) => setReservations((prev) => [...prev, reservation])}
           onPlaces={(imported) => setPlaces((prev) => [...prev, ...imported])}
+          onImport={(result) => {
+            setReservations((prev) => [...prev, ...result.reservations]);
+            if (result.itinerary.length > 0) {
+              setItinerary((prev) => mergeImportedItinerary(prev, result.itinerary));
+            }
+          }}
         />
 
         <ReservationsEditor reservations={reservations} onChange={setReservations} />

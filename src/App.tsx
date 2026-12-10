@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { isUnlocked, markLocked } from "./lib/passcode";
+import { isUnlocked, markLocked, markUnlocked } from "./lib/passcode";
+import { signOutAccount } from "./lib/auth";
+import { claimPendingMemberships } from "./lib/members";
+import { useAccountUser } from "./components/AccountPanels";
 import { parseHash } from "./lib/routes";
 import type { Route } from "./lib/routes";
 import WelcomePage from "./components/WelcomePage";
@@ -28,6 +31,18 @@ function requiresUnlock(route: Route): boolean {
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash);
   const [unlocked, setUnlocked] = useState<boolean>(() => isUnlocked());
+  const accountUser = useAccountUser();
+
+  // A signed-in account (incl. returning from Google OAuth) also
+  // unlocks this tab and claims pending trip invites. The passcode
+  // path is untouched and always works on its own.
+  useEffect(() => {
+    if (accountUser) {
+      markUnlocked();
+      setUnlocked(true);
+      void claimPendingMemberships();
+    }
+  }, [accountUser]);
 
   useEffect(() => {
     const onHash = () => {
@@ -42,6 +57,7 @@ export default function App() {
   function handleSignOut() {
     markLocked();
     setUnlocked(false);
+    void signOutAccount();
     window.location.hash = "#/";
   }
 
@@ -64,6 +80,11 @@ export default function App() {
               <a href="#/admin" className="text-ink-soft hover:text-accent">
                 Admin
               </a>
+            )}
+            {accountUser && (
+              <span className="hidden text-xs font-semibold text-ink-faint sm:inline">
+                {accountUser.email}
+              </span>
             )}
             {unlocked ? (
               <button
@@ -92,7 +113,7 @@ export default function App() {
           <div className="py-16 text-center">
             <p className="text-lg font-extrabold">Sign in first</p>
             <p className="mt-1 text-sm text-ink-soft">
-              The trips live behind the group&apos;s passcode.
+              The trips live behind the group&apos;s passcode (or an account).
             </p>
             <a
               href="#/signin"

@@ -15,6 +15,8 @@ import {
   sortReservations,
   toggleInterested,
 } from "../lib/planner";
+import { flightRouteLabel, flightStatusLinks } from "../lib/flights";
+import { buildSmartSuggestions } from "../lib/suggestions";
 import type {
   PlaceStatus,
   TripCheckItem,
@@ -22,6 +24,7 @@ import type {
   TripExpense,
   TripPlace,
   TripReservation,
+  TripRow,
 } from "../lib/types";
 
 export function Section({
@@ -89,7 +92,13 @@ export function ReservationsSection({
             <li key={r.id ?? i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5">
               <span className={chipClass}>{r.type}</span>
               <span className="font-bold text-ink">{r.title}</span>
+              {flightRouteLabel(r) && (
+                <span className="font-semibold">{flightRouteLabel(r)}</span>
+              )}
               {r.when && <span>{formatReservationWhen(r.when)}</span>}
+              {r.type === "flight" && r.arriveTime && (
+                <span>→ lands {formatReservationWhen(r.arriveTime)}</span>
+              )}
               {r.confirmation && (
                 <span className="font-mono text-xs font-bold">#{r.confirmation}</span>
               )}
@@ -100,6 +109,24 @@ export function ReservationsSection({
                 </a>
               )}
               {r.note && <span className="w-full text-ink-faint">{r.note}</span>}
+              {r.type === "flight" && (
+                <span className="no-print flex w-full flex-wrap items-center gap-2">
+                  {flightStatusLinks(r).map((link) => (
+                    <a
+                      key={link.label}
+                      href={link.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={smallBtn}
+                    >
+                      {link.label} ↗
+                    </a>
+                  ))}
+                  <span className="text-xs text-ink-faint">
+                    Manual lookup links — the app has no live flight status.
+                  </span>
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -212,6 +239,9 @@ export function PlacesSection({
                       </a>
                     )}
                   </div>
+                  {place.address && (
+                    <p className="mt-1 text-ink-faint">{place.address}</p>
+                  )}
                   {place.note && <p className="mt-1">{place.note}</p>}
                   <div className="no-print mt-2 flex flex-wrap items-center gap-2">
                     <a href={urls.google} target="_blank" rel="noreferrer" className={smallBtn}>
@@ -575,6 +605,38 @@ export function LinksSection({
           ))}
         </>
       )}
+    </Section>
+  );
+}
+
+/* ---------------- Smart suggestions (rule-based, not AI) ---------------- */
+
+export function SuggestionsSection({ trip }: { trip: TripRow }) {
+  const suggestions = buildSmartSuggestions(trip);
+  if (suggestions.length === 0) return null;
+  return (
+    <Section title="Smart suggestions">
+      <p className="text-ink-faint">
+        Rule-based checks over this trip&apos;s own data — not AI. Fix the
+        gaps in{" "}
+        <a href={`#/trip/${trip.slug}/edit`} className="font-bold text-accent">
+          Edit trip
+        </a>
+        .
+      </p>
+      <ul className="space-y-2.5">
+        {suggestions.map((suggestion) => (
+          <li key={suggestion.id} className="flex items-start gap-2.5">
+            <span className={`${chipClass} mt-0.5 shrink-0 capitalize`}>
+              {suggestion.kind}
+            </span>
+            <span>
+              <strong className="text-ink">{suggestion.title}.</strong>{" "}
+              {suggestion.detail}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }

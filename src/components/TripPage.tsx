@@ -20,7 +20,9 @@ import {
   PlacesSection,
   ReservationsSection,
   Section,
+  SuggestionsSection,
 } from "./PlannerSections";
+import { MembersPanel } from "./AccountPanels";
 
 const toolbarBtn =
   "rounded-full border border-line bg-panel px-4 py-2 text-sm font-bold hover:border-accent disabled:opacity-50";
@@ -329,6 +331,8 @@ export default function TripPage({ slug }: { slug: string }) {
         </button>
       </div>
 
+      {!searching && <SuggestionsSection trip={trip} />}
+
       <ReservationsSection reservations={search.reservations} slug={trip.slug} />
 
       {!searching && d.flights && d.flights.length > 0 && (
@@ -514,6 +518,8 @@ export default function TripPage({ slug }: { slug: string }) {
       {!searching && (
         <LinksSection links={d.links ?? []} notes={d.notes ?? []} slug={trip.slug} />
       )}
+
+      {!searching && <MembersPanel slug={trip.slug} />}
     </div>
   );
 }

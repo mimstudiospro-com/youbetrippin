@@ -27,7 +27,10 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
           <>
             <p>
               YouBeTrippin is a small, passcode-gated trip-planning site for an invited group.
-              There are no individual accounts: everyone invited shares one passcode.
+              Everyone invited shares one passcode; signing in with an optional account
+              (email/password or Google, the same account system as mimstudiospro.com) only
+              records your email and trip role (owner, editor, or viewer) so trip owners can
+              manage their member lists.
             </p>
             <p>
               The passcode gate is a soft gate, not strong security. It keeps casual visitors
@@ -40,7 +43,9 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
               Trip plans entered by the group are stored in the site&apos;s database
               (Supabase) so invited members can see them. Your browser keeps an unlock flag in
               session storage until the tab closes; the passcode itself is checked against a
-              stored hash, not stored in plain text. Service providers that host the site and
+              stored hash, not stored in plain text. Place searches are sent to Photon /
+              OpenStreetMap to find matching places; imported calendar or email files are
+              parsed in your browser and never uploaded. Service providers that host the site and
               database may process technical data, such as IP addresses and request logs, to
               deliver and secure the site.
             </p>
@@ -53,7 +58,7 @@ export default function LegalPage({ kind }: { kind: "privacy" | "terms" }) {
           <>
             <p>
               YouBeTrippin is a private trip-planning tool by mimstudiospro for an invited
-              group, shared by passcode rather than individual accounts.
+              group, shared by passcode, with optional accounts for trip roles.
             </p>
             <p>
               Only use the passcode if you were invited, and do not share it beyond the group.

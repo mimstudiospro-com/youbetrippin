@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   EXPENSE_CATEGORIES,
   ITINERARY_CATEGORIES,
@@ -10,9 +10,17 @@ import {
   checklistProgress,
   moveItem,
   newId,
-  parseConfirmation,
   parsePlaceList,
 } from "../lib/planner";
+import { parseImportFile, parsePastedImport } from "../lib/importer";
+import type { ImportResult } from "../lib/importer";
+import {
+  PLACE_SEARCH_DEBOUNCE_MS,
+  PLACE_SEARCH_MIN_CHARS,
+  PlaceSearchCache,
+  searchPlaces,
+} from "../lib/placeSearch";
+import type { PlaceSearchResult } from "../lib/placeSearch";
 import type {
   TripCheckItem,
   TripDay,
@@ -289,6 +297,100 @@ function CoordInput({
   );
 }
 
+
+/** Photon (OpenStreetMap) autocomplete: debounced, cached, abortable. */
+function PlaceSearchAdd({ onAdd }: { onAdd: (place: TripPlace) => void }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<PlaceSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const cacheRef = useRef(new PlaceSearchCache());
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < PLACE_SEARCH_MIN_CHARS) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setSearching(true);
+      setFailed(false);
+      void searchPlaces(q, { signal: controller.signal, cache: cacheRef.current })
+        .then((found) => {
+          if (!controller.signal.aborted) setResults(found);
+        })
+        .catch((err: unknown) => {
+          if ((err as { name?: string })?.name !== "AbortError") {
+            setResults([]);
+            setFailed(true);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearching(false);
+        });
+    }, PLACE_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  return (
+    <div className="space-y-1.5">
+      <input
+        aria-label="Search for a place to add"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search for a place to add (name, café, museum…)"
+        className={inputClass}
+      />
+      {searching && <p className="text-xs text-ink-faint">Searching…</p>}
+      {failed && (
+        <p className="text-xs font-semibold text-red-700">
+          Place search didn&apos;t answer — add the place manually below.
+        </p>
+      )}
+      {results.length > 0 && (
+        <ul className="divide-y divide-line rounded-xl border border-line bg-panel">
+          {results.map((result, i) => (
+            <li key={`${result.name}-${result.lat}-${result.lng}-${i}`}>
+              <button
+                type="button"
+                className="w-full px-3 py-2 text-left hover:bg-panel-2/60"
+                onClick={() => {
+                  onAdd({
+                    id: newId(),
+                    name: result.name,
+                    note: "",
+                    address: result.address || undefined,
+                    category: result.category,
+                    lat: result.lat,
+                    lng: result.lng,
+                    status: "want",
+                  });
+                  setQuery("");
+                  setResults([]);
+                }}
+              >
+                <span className="block text-sm font-bold text-ink">{result.name}</span>
+                {result.address && (
+                  <span className="block text-xs text-ink-faint">{result.address}</span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-ink-faint">
+        Place search © OpenStreetMap contributors, via Photon. Picking a
+        result fills name, address, and map coordinates.
+      </p>
+    </div>
+  );
+}
+
 export function PlacesEditor({
   places,
   onChange,
@@ -301,8 +403,9 @@ export function PlacesEditor({
   return (
     <EditorBlock
       title="Places wishlist"
-      hint="Category, link, and optional latitude/longitude for the map (right-click a spot in Google Maps to copy coordinates)."
+      hint="Search to add with address + map pin, or add manually with category, link, and optional latitude/longitude."
     >
+      <PlaceSearchAdd onAdd={(place) => onChange([...places, place])} />
       {places.map((place, i) => (
         <div key={place.id ?? i} className={rowClass}>
           <div className="flex flex-wrap items-start gap-2">
@@ -349,6 +452,13 @@ export function PlacesEditor({
             value={place.note}
             onChange={(e) => patch(i, { note: e.target.value })}
             placeholder="Why it's on the list"
+            className={inputClass}
+          />
+          <input
+            aria-label="Address"
+            value={place.address ?? ""}
+            onChange={(e) => patch(i, { address: e.target.value || undefined })}
+            placeholder="Address (filled by place search)"
             className={inputClass}
           />
           <div className="flex flex-wrap gap-2">
@@ -701,6 +811,82 @@ export function ReservationsEditor({
               className={`${inputClass} min-w-48 flex-1`}
             />
           </div>
+          {r.type === "flight" && (
+            <div className="flex flex-wrap gap-2">
+              <input
+                aria-label="Airline"
+                value={r.airline ?? ""}
+                onChange={(e) => patch(i, { airline: e.target.value || undefined })}
+                placeholder="Airline (Delta)"
+                className={`${inputClass} w-36`}
+              />
+              <input
+                aria-label="Flight number"
+                value={r.flightNumber ?? ""}
+                onChange={(e) =>
+                  patch(i, { flightNumber: e.target.value || undefined })
+                }
+                placeholder="Flight # (DL1234)"
+                className={`${inputClass} w-36`}
+              />
+              <input
+                aria-label="Depart airport"
+                value={r.departAirport ?? ""}
+                onChange={(e) =>
+                  patch(i, {
+                    departAirport: e.target.value.toUpperCase() || undefined,
+                  })
+                }
+                placeholder="From (EWR)"
+                maxLength={3}
+                className={`${inputClass} w-28 uppercase`}
+              />
+              <input
+                aria-label="Arrive airport"
+                value={r.arriveAirport ?? ""}
+                onChange={(e) =>
+                  patch(i, {
+                    arriveAirport: e.target.value.toUpperCase() || undefined,
+                  })
+                }
+                placeholder="To (DTW)"
+                maxLength={3}
+                className={`${inputClass} w-28 uppercase`}
+              />
+              <label className="text-xs font-bold text-ink-faint">
+                Departs
+                <input
+                  aria-label="Departure time"
+                  type="datetime-local"
+                  value={r.departTime ?? ""}
+                  onChange={(e) =>
+                    patch(i, {
+                      departTime: e.target.value || undefined,
+                      when: e.target.value || r.when,
+                    })
+                  }
+                  className={`${inputClass} mt-0.5 w-56`}
+                />
+              </label>
+              <label className="text-xs font-bold text-ink-faint">
+                Arrives
+                <input
+                  aria-label="Arrival time"
+                  type="datetime-local"
+                  value={r.arriveTime ?? ""}
+                  onChange={(e) =>
+                    patch(i, { arriveTime: e.target.value || undefined })
+                  }
+                  className={`${inputClass} mt-0.5 w-56`}
+                />
+              </label>
+              <p className="w-full text-xs text-ink-faint">
+                Flight status is manual lookup links (Google Flights,
+                FlightAware, airline) on the trip page — no live status
+                in the app.
+              </p>
+            </div>
+          )}
           <input
             aria-label="Note"
             value={r.note ?? ""}
@@ -776,17 +962,37 @@ export function LinksEditor({
 export function PasteImport({
   onReservation,
   onPlaces,
+  onImport,
 }: {
   onReservation: (reservation: TripReservation) => void;
   onPlaces: (places: TripPlace[]) => void;
+  /** Full import (reservations + itinerary days) from paste/file. */
+  onImport?: (result: ImportResult) => void;
 }) {
   const [confirmationText, setConfirmationText] = useState("");
   const [placesText, setPlacesText] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+
+  function applyImport(result: ImportResult) {
+    if (onImport) {
+      onImport(result);
+    } else {
+      result.reservations.forEach(onReservation);
+    }
+    const days = result.itinerary.length;
+    setMessage(
+      result.reservations.length === 0 && days === 0
+        ? `Nothing importable found in that ${result.source}.`
+        : `Imported from ${result.source}: ${result.reservations.length} reservation draft${result.reservations.length === 1 ? "" : "s"}` +
+            (days > 0 ? ` and ${days} itinerary day${days === 1 ? "" : "s"}` : "") +
+            " — review below before saving.",
+    );
+  }
+
   return (
     <EditorBlock
-      title="Paste to import"
-      hint="Paste a confirmation email/text or a list of places. It's parsed on this device into a draft below for you to review before saving — nothing is sent anywhere."
+      title="Import"
+      hint="Paste a confirmation (several separated by ---), or import a .ics calendar / .eml email file. Everything is parsed on this device into drafts below for you to review before saving — nothing is uploaded."
     >
       <textarea
         aria-label="Paste confirmation text"
@@ -796,19 +1002,38 @@ export function PasteImport({
         placeholder="Paste a flight/hotel/car confirmation…"
         className={inputClass}
       />
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           className={smallBtn}
           disabled={!confirmationText.trim()}
           onClick={() => {
-            onReservation(parseConfirmation(confirmationText));
+            applyImport(parsePastedImport(confirmationText));
             setConfirmationText("");
-            setMessage("Draft reservation added below — review it before saving.");
           }}
         >
-          Parse into reservation draft
+          Parse into drafts
         </button>
+        <label className={`${smallBtn} cursor-pointer`}>
+          Import .ics / .eml file
+          <input
+            type="file"
+            accept=".ics,.eml,.txt,text/calendar,message/rfc822,text/plain"
+            className="hidden"
+            aria-label="Import a calendar or email file"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              void file
+                .text()
+                .then((text) => applyImport(parseImportFile(file.name, text)))
+                .catch(() =>
+                  setMessage("Couldn't read that file — try pasting its text instead."),
+                );
+            }}
+          />
+        </label>
       </div>
       <textarea
         aria-label="Paste place list"

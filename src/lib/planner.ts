@@ -6,6 +6,7 @@
  * be unit-tested in Node; browser storage is guarded.
  */
 import { splitItineraryItem } from "./itinerary";
+import { extractFlightFields, flightRouteLabel } from "./flights";
 import type {
   PlaceStatus,
   ReservationType,
@@ -137,7 +138,7 @@ export function filterPlaces(places: TripPlace[], filter: PlaceFilter): TripPlac
       return false;
     }
     if (!q) return true;
-    return [p.name, p.note, p.category ?? "", ...(p.interested ?? [])]
+    return [p.name, p.note, p.category ?? "", p.address ?? "", ...(p.interested ?? [])]
       .join(" ")
       .toLowerCase()
       .includes(q);
@@ -433,7 +434,7 @@ export function searchTrip(details: TripDetails, query: string): TripSearchResul
     .filter((day) => day.items.length > 0 || matchesQuery(q, day.day, day.title));
   const places = filterPlaces(details.places ?? [], { query: q });
   const reservations = (details.reservations ?? []).filter((r) =>
-    matchesQuery(q, r.title, r.type, r.confirmation, r.note, r.when),
+    matchesQuery(q, r.title, r.type, r.confirmation, r.note, r.when, r.airline, r.flightNumber, r.departAirport, r.arriveAirport),
   );
   const expenses = (details.expenses ?? []).filter((e) =>
     matchesQuery(q, e.label, e.category, e.paidBy, ...(e.splitWith ?? [])),
@@ -474,6 +475,7 @@ export function tripSummaryText(trip: TripRow): string {
         r.type,
         r.title,
         formatReservationWhen(r.when),
+        flightRouteLabel(r),
         r.confirmation ? `confirmation ${r.confirmation}` : "",
         r.cost ? formatMoney(r.cost) : "",
       ]
@@ -794,18 +796,42 @@ export function parseConfirmation(text: string): TripReservation {
     /\b(?=[A-Z0-9]*\d)([A-Z0-9]{6})\b/.exec(clean);
   const costMatch = /\$\s?([\d,]+(?:\.\d{2})?)/.exec(clean);
   const urlMatch = /https?:\/\/[^\s)]+/.exec(clean);
-  const titleLine =
-    lines.find((l) => l.length >= 4 && !/^(hi|hello|dear|thanks|thank you)\b/i.test(l)) ??
-    "Reservation";
+  const subjectLine = lines.find((l) => /^subject:\s*/i.test(l));
+  const titleLine = subjectLine
+    ? subjectLine.replace(/^subject:\s*/i, "")
+    : lines.find(
+        (l) =>
+          l.length >= 4 &&
+          !/^(hi|hello|dear|thanks|thank you|from:|to:|date:|sent:)\b/i.test(l),
+      ) ?? "Reservation";
+  const type = guessReservationType(clean);
+  const when = findDateTime(clean);
+  const flight = type === "flight" ? extractFlightFields(clean) : {};
+  // Arrival: a second date/time after an "arriv…" cue, when present.
+  let arriveTime: string | undefined;
+  if (type === "flight") {
+    const arriveIdx = clean.search(/\barriv/i);
+    if (arriveIdx >= 0) {
+      const found = findDateTime(clean.slice(arriveIdx));
+      if (found && found !== when) arriveTime = found;
+      else if (when?.includes("T")) {
+        const t = parseTimeLabel(clean.slice(arriveIdx));
+        if (t) arriveTime = `${when.slice(0, 10)}T${pad2(t.h)}:${pad2(t.m)}`;
+      }
+    }
+  }
   return {
     id: newId(),
-    type: guessReservationType(clean),
+    type,
     title: titleLine.slice(0, 90),
-    when: findDateTime(clean),
+    when,
     confirmation: codeMatch ? codeMatch[1].toUpperCase() : undefined,
     link: urlMatch ? urlMatch[0] : undefined,
     cost: costMatch ? Number(costMatch[1].replace(/,/g, "")) : undefined,
     note: clean.slice(0, 500),
+    ...(type === "flight"
+      ? { ...flight, departTime: when, arriveTime }
+      : {}),
   };
 }
 

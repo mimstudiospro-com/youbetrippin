@@ -46,6 +46,8 @@ export interface TripPlace {
   note: string;
   category?: string;
   link?: string;
+  /** Street address, e.g. filled by place search. */
+  address?: string;
   lat?: number;
   lng?: number;
   status?: PlaceStatus;
@@ -93,6 +95,14 @@ export interface TripReservation {
   link?: string;
   note?: string;
   cost?: number;
+  /** Flight-only fields (type === "flight"); all optional, JSONB-stored. */
+  airline?: string;
+  flightNumber?: string;
+  departAirport?: string;
+  arriveAirport?: string;
+  /** ISO datetime (YYYY-MM-DDTHH:MM) departure / arrival. */
+  departTime?: string;
+  arriveTime?: string;
 }
 
 /** One saved link for the trip. */

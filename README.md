@@ -6,8 +6,11 @@ Plan trips together. A passcode-gated trip-planning platform at
 ## How it works
 
 1. **Welcome page** — explains what the site is.
-2. **Sign in** — one shared passcode for the group. The first time
-   the site runs, the admin sets the passcode in the site itself.
+2. **Sign in** — one shared passcode for the group (always works).
+   Optionally, sign in with a real account instead/as well:
+   email/password or Google on the same main Supabase project as
+   mimstudiospro.com. Accounts add trip membership/roles
+   (owner/editor/viewer); nobody needs one to use the passcode.
 3. **Build trips** — anyone signed in can add a trip and fill in the
    plan (flights, days, costs, places, playlist). Everyone sees the
    same trips, because trips live in Supabase, not on one phone.
@@ -25,14 +28,26 @@ and an OpenStreetMap pin map for places with coordinates; reservations
 expense tracker with per-person balances and settle-up; packing and
 to-do checklists with assignees and progress; notes and saved links;
 search within the trip; print, JSON export, calendar (.ics) export,
-and copy-summary; starter packing/itinerary templates; paste-to-import
-for confirmation text and place lists (parsed on-device into drafts);
-and offline reading of the last-viewed trip plus a PWA app shell.
+and copy-summary; starter packing/itinerary templates; import from
+pasted confirmations (several at once, split by `---`), .ics calendar
+files, and .eml email files (all parsed on-device into drafts);
+place-search autocomplete (Photon/OpenStreetMap, Nominatim fallback,
+© OpenStreetMap contributors) filling name/address/coordinates;
+flight reservations with airline/number/airports/times plus manual
+status-lookup links (Google Flights, FlightAware, airline — no live
+status in the app); rule-based "Smart suggestions" (gaps, missing
+bookings/budget, open checklists, unvisited places, destination
+ideas — explicitly not AI); optional accounts with per-trip
+owner/editor/viewer members (invite by email, claimed on first
+account sign-in); and offline reading of the last-viewed trip plus a
+PWA app shell.
 
-Deliberately not included (need accounts/keys or a backend): email
-import, live flight status, booking/price alerts, public
-guides/community, AI features, native apps, and a place-search API —
-manual entry plus map search links cover place lookup instead.
+Still not included: live flight status, booking/price alerts, public
+guides/community, native apps, and live AI suggestions. An Edge
+Function scaffold for AI suggestions exists at
+`supabase/functions/youbetrippin-ai-suggest/` but returns HTTP 501
+until deployed with an `OPENAI_API_KEY` secret (see below); the UI
+does not call it yet and never fakes AI output.
 
 First trip: **Fortlandia** — April 22–26, 2027, Fort Wayne and Detroit
 with Brandon & Melissa O'Larey and Drew & Darcie Kora. The plan is
@@ -48,6 +63,37 @@ short or guessable passcode can be brute-forced offline from it. It
 keeps casual visitors out. Don't put anything sensitive in a trip.
 
 ## Setup (parent runs these)
+
+### Accounts & members (optional layer)
+
+1. **Members SQL** — run `supabase/members.sql` once in the MAIN
+   project's SQL editor (after `schema.sql`). Idempotent. Creates
+   `youbetrippin_trip_members` (trip_slug FK, nullable user_id FK to
+   auth.users, email, role owner/editor/viewer; unique per trip+email
+   and per trip+claimed-user), RLS (members read own rows, owners
+   manage their trip, last owner protected), and the claim RPCs
+   (`youbetrippin_claim_memberships`,
+   `youbetrippin_claim_trip_ownership` for bootstrapping a trip with
+   no members yet, e.g. Fortlandia). Until it runs, the app degrades
+   gracefully ("members aren't set up yet") and passcode access is
+   unaffected. Roles are recorded/shown but do not yet hard-block
+   editing — trips remain behind the passcode soft gate.
+2. **Auth redirect URL** — in the main project's Supabase Auth
+   settings, add `https://youbetrippin.mimstudiospro.com/**` to the
+   redirect allowlist so Google OAuth (and email confirmation links)
+   can return to this site. Email/password sign-up behavior follows
+   the main project's existing Auth settings.
+
+### AI suggestions Edge Function (optional, not wired to UI)
+
+```bash
+supabase functions deploy youbetrippin-ai-suggest   # main project
+supabase secrets set OPENAI_API_KEY=sk-...          # owner's key
+supabase secrets set OPENAI_MODEL=gpt-4o-mini       # optional
+```
+
+Without the secret the function returns 501; it requires a signed-in
+account's access token either way.
 
 1. **SQL** — run `supabase/schema.sql` once in the MAIN mimstudiospro
    project's SQL editor. It creates `youbetrippin_trips` and

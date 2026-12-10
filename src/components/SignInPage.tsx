@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { checkPasscode, fetchPasscodeHash, setPasscode } from "../lib/settings";
 import { isUsablePasscode, markUnlocked } from "../lib/passcode";
 import { supabaseConfigured } from "../lib/supabase";
+import { AccountSignIn } from "./AccountPanels";
 
 /**
  * Sign in with the shared passcode. First run — when no passcode is
@@ -183,6 +184,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
       <p className="mt-4 text-center text-sm text-ink-faint">
         Don&apos;t have the passcode? Ask your admin.
       </p>
+      <AccountSignIn onUnlock={onUnlock} />
     </div>
   );
 }
