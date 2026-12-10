@@ -53,6 +53,8 @@ describe("itinerary timeline helpers", () => {
     expect(days).toHaveLength(5);
     for (const day of days) {
       for (const item of day.items) {
+        // The seed uses legacy string items throughout.
+        if (typeof item !== "string") throw new Error("seed item not a string");
         expect(joinItineraryItem(splitItineraryItem(item))).toBe(item);
       }
     }
@@ -60,7 +62,7 @@ describe("itinerary timeline helpers", () => {
 
   it("labels every timed line and leaves the open questions plain", () => {
     const days = FORTLANDIA_DETAILS.itinerary ?? [];
-    const all = days.flatMap((d) => d.items);
+    const all = days.flatMap((d) => d.items).filter((i): i is string => typeof i === "string");
     expect(all).toHaveLength(37);
     const labeled = all.filter(
       (item) => splitItineraryItem(item).label !== null,

@@ -1,34 +1,52 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { itineraryDayNumber, splitItineraryItem } from "../lib/itinerary";
+import {
+  asItineraryItem,
+  buildIcs,
+  cacheTrip,
+  mergeDetails,
+  readCachedTrip,
+  searchTrip,
+  tripSummaryText,
+} from "../lib/planner";
 import { spotifyEmbedUrl, spotifyTrackId } from "../lib/spotify";
-import { deleteTrip, fetchTripBySlug, formatDateRange } from "../lib/trips";
-import type { TripDay, TripRow } from "../lib/trips";
+import { deleteTrip, fetchTripBySlug, formatDateRange, updateTrip } from "../lib/trips";
+import type { TripDay, TripDetails, TripRow } from "../lib/trips";
+import {
+  BudgetSection,
+  ChecklistSection,
+  LinksSection,
+  MapSection,
+  PlacesSection,
+  ReservationsSection,
+  Section,
+} from "./PlannerSections";
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-2xl border border-line bg-panel p-5">
-      <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
-      <div className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
-        {children}
-      </div>
-    </section>
-  );
+const toolbarBtn =
+  "rounded-full border border-line bg-panel px-4 py-2 text-sm font-bold hover:border-accent disabled:opacity-50";
+
+function download(filename: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** The itinerary as a vertical timeline: one node per day, joined by a
- * spine, each day's events in order with their time as a chip. The
- * item strings are rendered verbatim — only their leading time/label
- * is pulled out for display. */
-function ItineraryTimeline({ days }: { days: TripDay[] }) {
+ * spine, each day's events in order with their time as a chip. Legacy
+ * string items render verbatim; structured items add category, note,
+ * and a done checkbox. */
+function ItineraryTimeline({
+  days,
+  onToggleDone,
+}: {
+  days: TripDay[];
+  onToggleDone: (dayIndex: number, itemIndex: number) => void;
+}) {
   return (
     <div className="relative">
-      {/* The spine the day nodes hang from. */}
       <div
         aria-hidden="true"
         className="absolute bottom-2 left-[15px] top-2 w-px bg-line"
@@ -47,11 +65,24 @@ function ItineraryTimeline({ days }: { days: TripDay[] }) {
               {day.title ? ` — ${day.title}` : ""}
             </h3>
             <ol className="mt-3 space-y-3">
-              {day.items.map((item, j) => {
-                const { label, text } = splitItineraryItem(item);
+              {day.items.map((entry, j) => {
+                const structured = typeof entry !== "string";
+                const item = asItineraryItem(entry);
+                const label = structured
+                  ? item.time ?? null
+                  : splitItineraryItem(entry).label;
+                const text = structured ? item.title : splitItineraryItem(entry).text;
                 return (
-                  <li key={j} className="flex items-start gap-2.5">
-                    {label ? (
+                  <li key={item.id ?? j} className="flex items-start gap-2.5">
+                    {structured ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Mark "${text}" ${item.done ? "not done" : "done"}`}
+                        checked={Boolean(item.done)}
+                        onChange={() => onToggleDone(i, j)}
+                        className="no-print mt-1 h-4 w-4 shrink-0 accent-[#0f766e]"
+                      />
+                    ) : label ? (
                       <span className="shrink-0 whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep">
                         {label}
                       </span>
@@ -61,7 +92,22 @@ function ItineraryTimeline({ days }: { days: TripDay[] }) {
                         className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent/50"
                       />
                     )}
-                    <span className="min-w-0 flex-1">{text}</span>
+                    <span className="min-w-0 flex-1">
+                      {structured && label && (
+                        <span className="mr-2 whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep">
+                          {label}
+                        </span>
+                      )}
+                      <span className={item.done ? "text-ink-faint line-through" : undefined}>
+                        {text}
+                      </span>
+                      {item.category && (
+                        <span className="ml-2 rounded-full bg-panel-2 px-2 py-0.5 text-xs font-bold capitalize text-ink-soft">
+                          {item.category}
+                        </span>
+                      )}
+                      {item.note && <span className="block text-ink-faint">{item.note}</span>}
+                    </span>
                   </li>
                 );
               })}
@@ -80,14 +126,30 @@ export default function TripPage({ slug }: { slug: string }) {
   const [notFound, setNotFound] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void fetchTripBySlug(slug)
       .then((found) => {
         if (cancelled) return;
-        if (!found) setNotFound(true);
-        else setTrip(found);
+        if (found) {
+          setTrip(found);
+          cacheTrip(found);
+        } else {
+          // Fetch failed or trip is gone: fall back to the last-viewed
+          // copy so the plan is still readable offline.
+          const cached = readCachedTrip(slug);
+          if (cached) {
+            setTrip(cached.trip);
+            setCachedAt(cached.savedAt);
+          } else {
+            setNotFound(true);
+          }
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -97,15 +159,37 @@ export default function TripPage({ slug }: { slug: string }) {
     };
   }, [slug]);
 
+  /** Optimistically apply a details patch and persist it. */
+  async function patchDetails(patch: Partial<TripDetails>) {
+    if (!trip) return;
+    const previous = trip;
+    const next: TripRow = { ...trip, details: mergeDetails(trip.details, patch) };
+    setTrip(next);
+    setSaveError(null);
+    try {
+      await updateTrip(trip.id, {
+        name: trip.name,
+        start_date: trip.start_date,
+        end_date: trip.end_date,
+        travelers: trip.travelers,
+        status: trip.status,
+        details: next.details,
+      });
+      cacheTrip(next);
+      setCachedAt(null);
+    } catch (err) {
+      setTrip(previous);
+      setSaveError(
+        err instanceof Error
+          ? `Couldn't save that change: ${err.message}`
+          : "Couldn't save that change.",
+      );
+    }
+  }
+
   async function handleDelete() {
     if (!trip) return;
-    if (
-      !window.confirm(
-        `Delete "${trip.name}"? This can't be undone.`,
-      )
-    ) {
-      return;
-    }
+    if (!window.confirm(`Delete "${trip.name}"? This can't be undone.`)) return;
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -118,11 +202,16 @@ export default function TripPage({ slug }: { slug: string }) {
     }
   }
 
+  const search = useMemo(
+    () => (trip ? searchTrip(trip.details, query) : null),
+    [trip, query],
+  );
+
   if (loading) {
     return <p className="py-16 text-center text-ink-soft">Loading the trip…</p>;
   }
 
-  if (notFound || !trip) {
+  if (notFound || !trip || !search) {
     return (
       <div className="py-16 text-center">
         <p className="text-lg font-extrabold">That trip isn&apos;t here</p>
@@ -134,42 +223,33 @@ export default function TripPage({ slug }: { slug: string }) {
   }
 
   const d = trip.details;
+  const searching = query.trim().length > 0;
   const statusLabel =
-    trip.status === "planning"
-      ? "Planning"
-      : trip.status === "booked"
-        ? "Booked"
-        : "Done";
+    trip.status === "planning" ? "Planning" : trip.status === "booked" ? "Booked" : "Done";
+  const dateRange = formatDateRange(trip.start_date, trip.end_date);
 
   return (
     <div className="rise space-y-4 py-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <a href="#/trips" className="text-sm font-bold text-accent">
+          <a href="#/trips" className="no-print text-sm font-bold text-accent">
             ← Trips
           </a>
-          <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
-            {trip.name}
-          </h1>
+          <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">{trip.name}</h1>
           <p className="mt-1 text-sm font-semibold text-ink-soft">
-            {formatDateRange(trip.start_date, trip.end_date)}
-            {formatDateRange(trip.start_date, trip.end_date) && trip.travelers ? " · " : ""}
+            {dateRange}
+            {dateRange && trip.travelers ? " · " : ""}
             {trip.travelers}
           </p>
           <span className="mt-2 inline-block rounded-full bg-accent-soft px-2.5 py-1 text-xs font-bold text-accent-deep">
             {statusLabel}
           </span>
           {d.tagline && (
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">
-              {d.tagline}
-            </p>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">{d.tagline}</p>
           )}
         </div>
-        <div className="flex gap-2">
-          <a
-            href={`#/trip/${trip.slug}/edit`}
-            className="rounded-full border border-line bg-panel px-4 py-2 text-sm font-bold hover:border-accent"
-          >
+        <div className="no-print flex flex-wrap gap-2">
+          <a href={`#/trip/${trip.slug}/edit`} className={toolbarBtn}>
             Edit trip
           </a>
           <button
@@ -183,13 +263,75 @@ export default function TripPage({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {deleteError && (
+      {cachedAt && (
+        <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm font-semibold text-accent-deep">
+          Showing the saved copy from {new Date(cachedAt).toLocaleString()} — the live
+          trip couldn&apos;t be loaded (you may be offline). Changes need a connection.
+        </p>
+      )}
+      {(deleteError ?? saveError) && (
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-          {deleteError}
+          {deleteError ?? saveError}
         </p>
       )}
 
-      {d.flights && d.flights.length > 0 && (
+      <div className="no-print flex flex-wrap items-center gap-2">
+        <input
+          aria-label="Search this trip"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search itinerary, places, reservations, expenses…"
+          className="min-w-64 flex-1 rounded-full border border-line bg-panel px-4 py-2 text-sm outline-none focus:border-accent"
+        />
+        {searching && (
+          <>
+            <span className="text-sm font-semibold text-ink-soft">
+              {search.matchCount} match{search.matchCount === 1 ? "" : "es"}
+            </span>
+            <button type="button" onClick={() => setQuery("")} className={toolbarBtn}>
+              Clear
+            </button>
+          </>
+        )}
+        <button type="button" onClick={() => window.print()} className={toolbarBtn}>
+          Print
+        </button>
+        <button
+          type="button"
+          className={toolbarBtn}
+          onClick={() =>
+            download(`${trip.slug}.json`, JSON.stringify(trip, null, 2), "application/json")
+          }
+        >
+          Export JSON
+        </button>
+        <button
+          type="button"
+          className={toolbarBtn}
+          onClick={() => download(`${trip.slug}.ics`, buildIcs(trip), "text/calendar")}
+        >
+          Calendar (.ics)
+        </button>
+        <button
+          type="button"
+          className={toolbarBtn}
+          onClick={() => {
+            void navigator.clipboard
+              .writeText(tripSummaryText(trip))
+              .then(() => {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              })
+              .catch(() => setSaveError("Couldn't copy — your browser blocked clipboard access."));
+          }}
+        >
+          {copied ? "Copied ✓" : "Copy summary"}
+        </button>
+      </div>
+
+      <ReservationsSection reservations={search.reservations} slug={trip.slug} />
+
+      {!searching && d.flights && d.flights.length > 0 && (
         <Section title="Travel at a glance">
           <ul className="list-disc space-y-1 pl-5">
             {d.flights.map((line, i) => (
@@ -199,7 +341,7 @@ export default function TripPage({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {d.travelNotes && d.travelNotes.length > 0 && (
+      {!searching && d.travelNotes && d.travelNotes.length > 0 && (
         <Section title="Getting there">
           {d.travelNotes.map((line, i) => (
             <p key={i}>{line}</p>
@@ -207,13 +349,52 @@ export default function TripPage({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {d.itinerary && d.itinerary.length > 0 && (
+      {(search.days.length > 0 || !searching) && (
         <Section title="Itinerary">
-          <ItineraryTimeline days={d.itinerary} />
+          {search.days.length === 0 ? (
+            <p className="text-ink-faint">
+              No itinerary yet.{" "}
+              <a href={`#/trip/${trip.slug}/edit`} className="font-bold text-accent">
+                Add days in Edit trip →
+              </a>
+            </p>
+          ) : (
+            <ItineraryTimeline
+              days={search.days}
+              onToggleDone={(dayIndex, itemIndex) => {
+                // Map the (possibly search-filtered) row back to the
+                // stored day/item by identity before toggling.
+                const shownDay = search.days[dayIndex];
+                const shownItem = shownDay.items[itemIndex];
+                const itinerary = (d.itinerary ?? []).map((day) =>
+                  day === shownDay || (day.day === shownDay.day && day.title === shownDay.title)
+                    ? {
+                        ...day,
+                        items: day.items.map((entry) =>
+                          entry === shownItem && typeof entry !== "string"
+                            ? { ...entry, done: !entry.done }
+                            : entry,
+                        ),
+                      }
+                    : day,
+                );
+                void patchDetails({ itinerary });
+              }}
+            />
+          )}
         </Section>
       )}
 
-      {d.accommodations && d.accommodations.length > 0 && (
+      <PlacesSection
+        places={search.places}
+        allPlaces={d.places ?? []}
+        slug={trip.slug}
+        onPatch={(patch) => void patchDetails(patch)}
+      />
+
+      {!searching && <MapSection places={d.places ?? []} slug={trip.slug} />}
+
+      {!searching && d.accommodations && d.accommodations.length > 0 && (
         <Section title="Accommodations">
           <ul className="list-disc space-y-1 pl-5">
             {d.accommodations.map((line, i) => (
@@ -223,7 +404,7 @@ export default function TripPage({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {d.costs && d.costs.length > 0 && (
+      {!searching && d.costs && d.costs.length > 0 && (
         <Section title="Estimated trip cost">
           {d.costNote && <p className="text-ink-faint">{d.costNote}</p>}
           <dl className="divide-y divide-line">
@@ -237,7 +418,32 @@ export default function TripPage({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {d.thingsToConfirm && d.thingsToConfirm.length > 0 && (
+      <BudgetSection
+        expenses={search.expenses}
+        budgetTotal={d.budgetTotal}
+        slug={trip.slug}
+      />
+
+      {!searching && (
+        <>
+          <ChecklistSection
+            title="Packing"
+            items={d.packing ?? []}
+            slug={trip.slug}
+            emptyText="No packing list yet — add items here or use the starter list in Edit trip."
+            onChange={(packing) => void patchDetails({ packing })}
+          />
+          <ChecklistSection
+            title="To-do"
+            items={d.todos ?? []}
+            slug={trip.slug}
+            emptyText="Nothing on the to-do list yet."
+            onChange={(todos) => void patchDetails({ todos })}
+          />
+        </>
+      )}
+
+      {!searching && d.thingsToConfirm && d.thingsToConfirm.length > 0 && (
         <Section title="Things to confirm">
           <ul className="list-disc space-y-1 pl-5">
             {d.thingsToConfirm.map((line, i) => (
@@ -247,13 +453,13 @@ export default function TripPage({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {d.playlist && (
+      {!searching && d.playlist && (
         <Section title={d.playlist.title || "Playlist"}>
           {d.playlist.note && <p className="text-ink-faint">{d.playlist.note}</p>}
           {d.playlist.tracks.some((track) => spotifyTrackId(track)) && (
             <p>
-              These three are suggested openers to get it started — the
-              playlist is open for the group to add to.
+              These three are suggested openers to get it started — the playlist is open
+              for the group to add to.
             </p>
           )}
           <div className="space-y-4">
@@ -279,20 +485,7 @@ export default function TripPage({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {d.places && d.places.length > 0 && (
-        <Section title="Places to check out">
-          <ul className="space-y-2">
-            {d.places.map((place, i) => (
-              <li key={i}>
-                <span className="font-bold text-ink">{place.name}</span>
-                {place.note ? ` — ${place.note}` : ""}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {d.bonus && (
+      {!searching && d.bonus && (
         <Section title={d.bonus.title}>
           {d.bonus.intro && <p>{d.bonus.intro}</p>}
           {d.bonus.reading.length > 0 && (
@@ -318,12 +511,8 @@ export default function TripPage({ slug }: { slug: string }) {
         </Section>
       )}
 
-      {d.notes && d.notes.length > 0 && (
-        <Section title="Notes">
-          {d.notes.map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
-        </Section>
+      {!searching && (
+        <LinksSection links={d.links ?? []} notes={d.notes ?? []} slug={trip.slug} />
       )}
     </div>
   );

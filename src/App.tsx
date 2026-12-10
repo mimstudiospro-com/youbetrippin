@@ -49,7 +49,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      <header className="border-b border-line bg-panel">
+      <header className="no-print border-b border-line bg-panel">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
           <a href="#/" className="flex items-baseline gap-2">
             <span className="text-2xl font-black tracking-tight">
@@ -122,7 +122,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-line bg-panel">
+      <footer className="no-print border-t border-line bg-panel">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-ink-faint sm:flex-row">
           <span>
             <span className="font-black text-ink">YouBeTrippin</span> — plan

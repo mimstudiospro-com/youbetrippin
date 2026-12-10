@@ -1,0 +1,580 @@
+import { useState } from "react";
+import {
+  budgetSummary,
+  checklistProgress,
+  directionsUrls,
+  expenseBalances,
+  filterPlaces,
+  formatMoney,
+  formatReservationWhen,
+  hasCoords,
+  mapSearchUrls,
+  newId,
+  osmEmbedUrl,
+  settleUp,
+  sortReservations,
+  toggleInterested,
+} from "../lib/planner";
+import type {
+  PlaceStatus,
+  TripCheckItem,
+  TripDetails,
+  TripExpense,
+  TripPlace,
+  TripReservation,
+} from "../lib/types";
+
+export function Section({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
+        {action}
+      </div>
+      <div className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+const chipClass =
+  "rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep";
+const smallBtn =
+  "rounded-full border border-line bg-panel px-3 py-1 text-xs font-bold hover:border-accent";
+const inputClass =
+  "rounded-xl border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent";
+
+function Empty({ text, slug }: { text: string; slug: string }) {
+  return (
+    <p className="text-ink-faint">
+      {text}{" "}
+      <a href={`#/trip/${slug}/edit`} className="font-bold text-accent">
+        Add in Edit trip →
+      </a>
+    </p>
+  );
+}
+
+export type PatchDetails = (patch: Partial<TripDetails>) => void;
+
+/* ---------------- Reservations ---------------- */
+
+export function ReservationsSection({
+  reservations,
+  slug,
+}: {
+  reservations: TripReservation[];
+  slug: string;
+}) {
+  const sorted = sortReservations(reservations);
+  return (
+    <Section title="Reservations">
+      {sorted.length === 0 ? (
+        <Empty
+          slug={slug}
+          text="No reservations yet — flights, lodging, car, and activities with confirmation codes live here."
+        />
+      ) : (
+        <ul className="divide-y divide-line">
+          {sorted.map((r, i) => (
+            <li key={r.id ?? i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5">
+              <span className={chipClass}>{r.type}</span>
+              <span className="font-bold text-ink">{r.title}</span>
+              {r.when && <span>{formatReservationWhen(r.when)}</span>}
+              {r.confirmation && (
+                <span className="font-mono text-xs font-bold">#{r.confirmation}</span>
+              )}
+              {typeof r.cost === "number" && <span>{formatMoney(r.cost)}</span>}
+              {r.link && (
+                <a href={r.link} target="_blank" rel="noreferrer" className="font-bold text-accent">
+                  Manage ↗
+                </a>
+              )}
+              {r.note && <span className="w-full text-ink-faint">{r.note}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+/* ---------------- Places wishlist + votes ---------------- */
+
+export function PlacesSection({
+  places,
+  allPlaces,
+  slug,
+  onPatch,
+}: {
+  /** Places after the page-level search filter. */
+  places: TripPlace[];
+  /** Full list, so vote patches never drop filtered-out places. */
+  allPlaces: TripPlace[];
+  slug: string;
+  onPatch: PatchDetails;
+}) {
+  const [category, setCategory] = useState("all");
+  const [status, setStatus] = useState<PlaceStatus | "all">("all");
+  const [myName, setMyName] = useState(() => {
+    try {
+      return localStorage.getItem("youbetrippin:name") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const categories = [...new Set(allPlaces.map((p) => p.category).filter(Boolean))] as string[];
+  const visible = filterPlaces(places, { category, status });
+
+  function vote(place: TripPlace) {
+    const name = myName.trim();
+    if (!name) return;
+    try {
+      localStorage.setItem("youbetrippin:name", name);
+    } catch {
+      // best-effort
+    }
+    onPatch({
+      places: allPlaces.map((p) => (p === place ? toggleInterested(p, name) : p)),
+    });
+  }
+
+  return (
+    <Section title="Places wishlist">
+      {allPlaces.length === 0 ? (
+        <Empty slug={slug} text="No places yet — build the wishlist of spots to check out." />
+      ) : (
+        <>
+          <div className="no-print flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className={inputClass}
+            >
+              <option value="all">All categories</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as PlaceStatus | "all")}
+              className={inputClass}
+            >
+              <option value="all">Want + visited</option>
+              <option value="want">Want to go</option>
+              <option value="visited">Visited</option>
+            </select>
+            <input
+              aria-label="Your name for votes"
+              value={myName}
+              onChange={(e) => setMyName(e.target.value)}
+              placeholder="Your name (for votes)"
+              className={`${inputClass} w-44`}
+            />
+            <span className="text-xs text-ink-faint">
+              {visible.length} of {allPlaces.length} places
+            </span>
+          </div>
+          {visible.length === 0 && <p className="text-ink-faint">No places match those filters.</p>}
+          <ul className="space-y-3">
+            {visible.map((place, i) => {
+              const urls = directionsUrls(place);
+              const mine =
+                myName.trim() &&
+                (place.interested ?? []).some(
+                  (n) => n.toLowerCase() === myName.trim().toLowerCase(),
+                );
+              return (
+                <li key={place.id ?? `${place.name}-${i}`} className="rounded-xl bg-panel-2/60 p-3">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="font-bold text-ink">{place.name}</span>
+                    {place.category && <span className={chipClass}>{place.category}</span>}
+                    <span className={chipClass}>
+                      {(place.status ?? "want") === "visited" ? "visited ✓" : "want to go"}
+                    </span>
+                    {place.link && (
+                      <a href={place.link} target="_blank" rel="noreferrer" className="font-bold text-accent">
+                        Website ↗
+                      </a>
+                    )}
+                  </div>
+                  {place.note && <p className="mt-1">{place.note}</p>}
+                  <div className="no-print mt-2 flex flex-wrap items-center gap-2">
+                    <a href={urls.google} target="_blank" rel="noreferrer" className={smallBtn}>
+                      Google directions
+                    </a>
+                    <a href={urls.apple} target="_blank" rel="noreferrer" className={smallBtn}>
+                      Apple directions
+                    </a>
+                    <a href={urls.osm} target="_blank" rel="noreferrer" className={smallBtn}>
+                      OpenStreetMap
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => vote(place)}
+                      disabled={!myName.trim()}
+                      title={myName.trim() ? "Toggle your interest" : "Enter your name above first"}
+                      className={`${smallBtn} disabled:opacity-50 ${mine ? "border-accent bg-accent-soft" : ""}`}
+                    >
+                      {mine ? "★ You're interested" : "☆ I'm interested"}
+                    </button>
+                    {(place.interested ?? []).length > 0 && (
+                      <span className="text-xs font-semibold">
+                        {(place.interested ?? []).join(", ")}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/* ---------------- Map pins ---------------- */
+
+export function MapSection({ places, slug }: { places: TripPlace[]; slug: string }) {
+  const [search, setSearch] = useState("");
+  const pinned = places.filter(hasCoords);
+  const embed = osmEmbedUrl(places);
+  const searchUrls = mapSearchUrls(search);
+  return (
+    <Section title="Map">
+      {embed ? (
+        <>
+          <iframe
+            title="Trip map (OpenStreetMap)"
+            src={embed}
+            className="h-80 w-full rounded-xl border border-line"
+            loading="lazy"
+          />
+          <ul className="space-y-1">
+            {pinned.map((p, i) => (
+              <li key={p.id ?? i}>
+                <span aria-hidden="true">📍 </span>
+                <a
+                  href={directionsUrls(p).osm}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-accent"
+                >
+                  {p.name}
+                </a>{" "}
+                <span className="text-ink-faint">
+                  {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-ink-faint">
+            Map © OpenStreetMap contributors. The embed shows one marker; every pin is
+            listed above with its own link.
+          </p>
+        </>
+      ) : (
+        <p className="text-ink-faint">
+          No map pins yet. In{" "}
+          <a href={`#/trip/${slug}/edit`} className="font-bold text-accent">
+            Edit trip
+          </a>
+          , add latitude/longitude to a place (right-click a spot in Google Maps or
+          OpenStreetMap to copy its coordinates) and it will appear here.
+        </p>
+      )}
+      <div className="no-print flex flex-wrap items-center gap-2 pt-1">
+        <input
+          aria-label="Search for a place on the map"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search the map for a place…"
+          className={`${inputClass} min-w-52 flex-1`}
+        />
+        <a
+          href={searchUrls.google}
+          target="_blank"
+          rel="noreferrer"
+          aria-disabled={!search.trim()}
+          className={`${smallBtn} ${!search.trim() ? "pointer-events-none opacity-50" : ""}`}
+        >
+          Search Google Maps
+        </a>
+        <a
+          href={searchUrls.osm}
+          target="_blank"
+          rel="noreferrer"
+          aria-disabled={!search.trim()}
+          className={`${smallBtn} ${!search.trim() ? "pointer-events-none opacity-50" : ""}`}
+        >
+          Search OpenStreetMap
+        </a>
+      </div>
+    </Section>
+  );
+}
+
+/* ---------------- Budget & split ---------------- */
+
+export function BudgetSection({
+  expenses,
+  budgetTotal,
+  slug,
+}: {
+  expenses: TripExpense[];
+  budgetTotal?: number;
+  slug: string;
+}) {
+  const summary = budgetSummary(expenses, budgetTotal);
+  const balances = expenseBalances(expenses);
+  const settlements = settleUp(balances);
+  const maxCat = Math.max(1, ...summary.byCategory.map((c) => c.total));
+  return (
+    <Section title="Budget & expenses">
+      {expenses.length === 0 && summary.budget === null ? (
+        <Empty
+          slug={slug}
+          text="No expenses tracked yet — set a budget and log who paid for what to split costs fairly."
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            <span>
+              Spent <strong className="text-ink">{formatMoney(summary.spent)}</strong>
+            </span>
+            {summary.budget !== null && (
+              <>
+                <span>
+                  Budget <strong className="text-ink">{formatMoney(summary.budget)}</strong>
+                </span>
+                <span>
+                  Remaining{" "}
+                  <strong className={(summary.remaining ?? 0) < 0 ? "text-red-700" : "text-teal"}>
+                    {formatMoney(summary.remaining ?? 0)}
+                  </strong>
+                </span>
+              </>
+            )}
+          </div>
+          {summary.budget !== null && summary.budget > 0 && (
+            <div className="h-2.5 overflow-hidden rounded-full bg-panel-2" aria-hidden="true">
+              <div
+                className={`h-full rounded-full ${summary.spent > summary.budget ? "bg-red-500" : "bg-accent"}`}
+                style={{ width: `${Math.min(100, (summary.spent / summary.budget) * 100)}%` }}
+              />
+            </div>
+          )}
+          {summary.byCategory.length > 0 && (
+            <ul className="space-y-1.5">
+              {summary.byCategory.map((c) => (
+                <li key={c.category} className="flex items-center gap-3">
+                  <span className="w-28 shrink-0 font-semibold capitalize">{c.category}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-panel-2" aria-hidden="true">
+                    <span
+                      className="block h-full rounded-full bg-teal"
+                      style={{ width: `${(c.total / maxCat) * 100}%` }}
+                    />
+                  </span>
+                  <span className="w-24 shrink-0 text-right">{formatMoney(c.total)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {expenses.length > 0 && (
+            <ul className="divide-y divide-line">
+              {expenses.map((e, i) => (
+                <li key={e.id ?? i} className="flex flex-wrap gap-x-3 gap-y-0.5 py-2">
+                  <span className="font-bold text-ink">{e.label}</span>
+                  <span>{formatMoney(e.amount)}</span>
+                  {e.category && <span className={chipClass}>{e.category}</span>}
+                  {e.date && <span className="text-ink-faint">{e.date}</span>}
+                  {e.paidBy && (
+                    <span className="text-ink-faint">
+                      paid by {e.paidBy}
+                      {(e.splitWith ?? []).length > 0
+                        ? ` · split ${(e.splitWith ?? []).join(", ")}`
+                        : ""}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {balances.size > 0 && (
+            <div>
+              <h3 className="font-extrabold text-ink">Balances</h3>
+              <ul className="mt-1 space-y-0.5">
+                {[...balances.entries()]
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([name, amount]) => (
+                    <li key={name}>
+                      {name}:{" "}
+                      <strong className={amount < 0 ? "text-red-700" : "text-teal"}>
+                        {amount >= 0 ? `is owed ${formatMoney(amount)}` : `owes ${formatMoney(-amount)}`}
+                      </strong>
+                    </li>
+                  ))}
+              </ul>
+              {settlements.length > 0 && (
+                <>
+                  <h3 className="mt-3 font-extrabold text-ink">Settle up</h3>
+                  <ul className="mt-1 space-y-0.5">
+                    {settlements.map((s, i) => (
+                      <li key={i}>
+                        {s.from} pays {s.to}{" "}
+                        <strong className="text-ink">{formatMoney(s.amount)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </Section>
+  );
+}
+
+/* ---------------- Checklists ---------------- */
+
+export function ChecklistSection({
+  title,
+  items,
+  slug,
+  onChange,
+  emptyText,
+}: {
+  title: string;
+  items: TripCheckItem[];
+  slug: string;
+  onChange: (items: TripCheckItem[]) => void;
+  emptyText: string;
+}) {
+  const [draft, setDraft] = useState("");
+  const progress = checklistProgress(items);
+  return (
+    <Section
+      title={title}
+      action={
+        items.length > 0 ? (
+          <span className={chipClass}>
+            {progress.done}/{progress.total} · {progress.percent}%
+          </span>
+        ) : undefined
+      }
+    >
+      {items.length === 0 ? (
+        <Empty slug={slug} text={emptyText} />
+      ) : (
+        <>
+          <div className="h-2.5 overflow-hidden rounded-full bg-panel-2" aria-hidden="true">
+            <div
+              className="h-full rounded-full bg-teal transition-all"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
+          <ul className="space-y-1.5">
+            {items.map((item, i) => (
+              <li key={item.id ?? i} className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={Boolean(item.done)}
+                  onChange={() =>
+                    onChange(items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))
+                  }
+                  aria-label={`Mark ${item.label} ${item.done ? "not done" : "done"}`}
+                  className="h-4 w-4 shrink-0 accent-[#0f766e]"
+                />
+                <span className={item.done ? "text-ink-faint line-through" : "text-ink"}>
+                  {item.label}
+                </span>
+                {item.category && <span className={chipClass}>{item.category}</span>}
+                {item.assignee && <span className="text-xs text-ink-faint">({item.assignee})</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <form
+        className="no-print flex gap-2 pt-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const label = draft.trim();
+          if (!label) return;
+          onChange([...items, { id: newId(), label, done: false }]);
+          setDraft("");
+        }}
+      >
+        <input
+          aria-label={`Add to ${title}`}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder={`Add to ${title.toLowerCase()}…`}
+          className={`${inputClass} flex-1`}
+        />
+        <button type="submit" className={smallBtn}>
+          Add
+        </button>
+      </form>
+    </Section>
+  );
+}
+
+/* ---------------- Links ---------------- */
+
+export function LinksSection({
+  links,
+  notes,
+  slug,
+}: {
+  links: { title: string; url: string; note?: string }[];
+  notes: string[];
+  slug: string;
+}) {
+  return (
+    <Section title="Notes & links">
+      {links.length === 0 && notes.length === 0 ? (
+        <Empty slug={slug} text="No notes or saved links yet." />
+      ) : (
+        <>
+          {links.length > 0 && (
+            <ul className="space-y-1.5">
+              {links.map((link, i) => (
+                <li key={i}>
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-accent"
+                  >
+                    {link.title || link.url} ↗
+                  </a>
+                  {link.note && <span> — {link.note}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {notes.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </>
+      )}
+    </Section>
+  );
+}

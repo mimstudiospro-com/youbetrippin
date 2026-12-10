@@ -1,19 +1,36 @@
 import { useEffect, useState } from "react";
+import { mergeDetails, parseTravelerNames } from "../lib/planner";
 import {
   createTrip,
   fetchTripBySlug,
   isTripStatus,
   lines,
   parseCosts,
-  parseItinerary,
   parsePlaces,
   unlines,
   unparseCosts,
-  unparseItinerary,
   unparsePlaces,
   updateTrip,
 } from "../lib/trips";
-import type { TripDetails, TripStatus } from "../lib/trips";
+import type {
+  TripCheckItem,
+  TripDay,
+  TripDetails,
+  TripExpense,
+  TripLink,
+  TripPlace,
+  TripReservation,
+  TripStatus,
+} from "../lib/trips";
+import {
+  ChecklistEditor,
+  ExpensesEditor,
+  ItineraryEditor,
+  LinksEditor,
+  PasteImport,
+  PlacesEditor,
+  ReservationsEditor,
+} from "./PlannerEditors";
 
 function Field({
   label,
@@ -38,15 +55,38 @@ const inputClass =
 const areaClass =
   "w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base leading-relaxed outline-none focus:border-accent";
 
+/** Drop blank rows a structured editor may leave behind. */
+const cleanDays = (days: TripDay[]): TripDay[] =>
+  days
+    .map((day) => ({
+      ...day,
+      day: day.day.trim(),
+      title: day.title.trim(),
+      items: day.items.filter((item) =>
+        typeof item === "string" ? item.trim().length > 0 : item.title.trim().length > 0,
+      ),
+    }))
+    .filter((day) => day.day || day.title || day.items.length > 0);
+
+const cleanPlaces = (places: TripPlace[]): TripPlace[] =>
+  places
+    .map((p) => ({ ...p, name: p.name.trim(), note: p.note.trim() }))
+    .filter((p) => p.name.length > 0);
+
+const cleanChecklist = (items: TripCheckItem[]): TripCheckItem[] =>
+  items.map((i) => ({ ...i, label: i.label.trim() })).filter((i) => i.label.length > 0);
+
 /**
- * New trip / edit trip. Each section of the plan is a textarea with a
- * simple format (documented under each field) so the whole trip is
- * editable without a huge form. Empty sections are dropped on save.
+ * New trip / edit trip. Structured editors for itinerary, places,
+ * budget, checklists, reservations, and links; simple textareas for
+ * the free-form legacy sections. Saving merges into the stored
+ * details, so unknown JSONB keys survive the round-trip.
  */
 export default function TripEditor({ slug }: { slug: string | null }) {
   const editing = slug !== null;
   const [loading, setLoading] = useState(editing);
   const [tripId, setTripId] = useState<string | null>(null);
+  const [originalDetails, setOriginalDetails] = useState<TripDetails>({});
   const [name, setName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -55,7 +95,7 @@ export default function TripEditor({ slug }: { slug: string | null }) {
   const [tagline, setTagline] = useState("");
   const [flights, setFlights] = useState("");
   const [travelNotes, setTravelNotes] = useState("");
-  const [itinerary, setItinerary] = useState("");
+  const [itinerary, setItinerary] = useState<TripDay[]>([]);
   const [accommodations, setAccommodations] = useState("");
   const [costs, setCosts] = useState("");
   const [costNote, setCostNote] = useState("");
@@ -63,12 +103,18 @@ export default function TripEditor({ slug }: { slug: string | null }) {
   const [playlistTitle, setPlaylistTitle] = useState("");
   const [playlistNote, setPlaylistNote] = useState("");
   const [playlistTracks, setPlaylistTracks] = useState("");
-  const [places, setPlaces] = useState("");
+  const [places, setPlaces] = useState<TripPlace[]>([]);
   const [bonusTitle, setBonusTitle] = useState("");
   const [bonusIntro, setBonusIntro] = useState("");
   const [bonusReading, setBonusReading] = useState("");
   const [bonusPlaces, setBonusPlaces] = useState("");
   const [notes, setNotes] = useState("");
+  const [budgetTotal, setBudgetTotal] = useState("");
+  const [expenses, setExpenses] = useState<TripExpense[]>([]);
+  const [packing, setPacking] = useState<TripCheckItem[]>([]);
+  const [todos, setTodos] = useState<TripCheckItem[]>([]);
+  const [reservations, setReservations] = useState<TripReservation[]>([]);
+  const [links, setLinks] = useState<TripLink[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -85,6 +131,7 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         }
         const d = trip.details;
         setTripId(trip.id);
+        setOriginalDetails(d);
         setName(trip.name);
         setStartDate(trip.start_date ?? "");
         setEndDate(trip.end_date ?? "");
@@ -93,7 +140,7 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         setTagline(d.tagline ?? "");
         setFlights(unlines(d.flights));
         setTravelNotes(unlines(d.travelNotes));
-        setItinerary(unparseItinerary(d.itinerary));
+        setItinerary(d.itinerary ?? []);
         setAccommodations(unlines(d.accommodations));
         setCosts(unparseCosts(d.costs));
         setCostNote(d.costNote ?? "");
@@ -101,12 +148,18 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         setPlaylistTitle(d.playlist?.title ?? "");
         setPlaylistNote(d.playlist?.note ?? "");
         setPlaylistTracks(unlines(d.playlist?.tracks));
-        setPlaces(unparsePlaces(d.places));
+        setPlaces(d.places ?? []);
         setBonusTitle(d.bonus?.title ?? "");
         setBonusIntro(d.bonus?.intro ?? "");
         setBonusReading(unlines(d.bonus?.reading));
         setBonusPlaces(unparsePlaces(d.bonus?.places));
         setNotes(unlines(d.notes));
+        setBudgetTotal(d.budgetTotal ? String(d.budgetTotal) : "");
+        setExpenses(d.expenses ?? []);
+        setPacking(d.packing ?? []);
+        setTodos(d.todos ?? []);
+        setReservations(d.reservations ?? []);
+        setLinks(d.links ?? []);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -117,49 +170,77 @@ export default function TripEditor({ slug }: { slug: string | null }) {
   }, [editing, slug]);
 
   function buildDetails(): TripDetails {
-    const details: TripDetails = {};
-    if (tagline.trim()) details.tagline = tagline.trim();
-    const flightLines = lines(flights);
-    if (flightLines.length > 0) details.flights = flightLines;
-    const travelLines = lines(travelNotes);
-    if (travelLines.length > 0) details.travelNotes = travelLines;
-    const days = parseItinerary(itinerary);
-    if (days.length > 0) details.itinerary = days;
-    const accLines = lines(accommodations);
-    if (accLines.length > 0) details.accommodations = accLines;
-    const costLines = parseCosts(costs);
-    if (costLines.length > 0) details.costs = costLines;
-    if (costNote.trim()) details.costNote = costNote.trim();
-    const confirmLines = lines(thingsToConfirm);
-    if (confirmLines.length > 0) details.thingsToConfirm = confirmLines;
+    const orUndefined = <T,>(value: T[] | string): T[] | string | undefined =>
+      value.length > 0 ? value : undefined;
+
     const trackLines = lines(playlistTracks);
-    if (playlistTitle.trim() || playlistNote.trim() || trackLines.length > 0) {
-      details.playlist = {
-        title: playlistTitle.trim(),
-        note: playlistNote.trim(),
-        tracks: trackLines,
-      };
-    }
-    const placeLines = parsePlaces(places);
-    if (placeLines.length > 0) details.places = placeLines;
+    const playlist =
+      playlistTitle.trim() || playlistNote.trim() || trackLines.length > 0
+        ? {
+            ...originalDetails.playlist,
+            title: playlistTitle.trim(),
+            note: playlistNote.trim(),
+            tracks: trackLines,
+          }
+        : undefined;
+
+    // Bonus places stay a textarea; keep any extra fields (coords,
+    // category…) a stored place already had, matched by name.
+    const storedBonus = new Map(
+      (originalDetails.bonus?.places ?? []).map((p) => [p.name, p]),
+    );
+    const bonusPlaceLines = parsePlaces(bonusPlaces).map((p) => ({
+      ...storedBonus.get(p.name),
+      ...p,
+    }));
     const bonusReadingLines = lines(bonusReading);
-    const bonusPlaceLines = parsePlaces(bonusPlaces);
-    if (
+    const bonus =
       bonusTitle.trim() ||
       bonusIntro.trim() ||
       bonusReadingLines.length > 0 ||
       bonusPlaceLines.length > 0
-    ) {
-      details.bonus = {
-        title: bonusTitle.trim(),
-        intro: bonusIntro.trim(),
-        reading: bonusReadingLines,
-        places: bonusPlaceLines,
-      };
-    }
-    const noteLines = lines(notes);
-    if (noteLines.length > 0) details.notes = noteLines;
-    return details;
+        ? {
+            ...originalDetails.bonus,
+            title: bonusTitle.trim(),
+            intro: bonusIntro.trim(),
+            reading: bonusReadingLines,
+            places: bonusPlaceLines,
+          }
+        : undefined;
+
+    const budget = Number(budgetTotal);
+    return mergeDetails(originalDetails, {
+      tagline: tagline.trim() || undefined,
+      flights: orUndefined(lines(flights)) as string[] | undefined,
+      travelNotes: orUndefined(lines(travelNotes)) as string[] | undefined,
+      itinerary: orUndefined(cleanDays(itinerary)) as TripDay[] | undefined,
+      accommodations: orUndefined(lines(accommodations)) as string[] | undefined,
+      costs: orUndefined(parseCosts(costs)) as TripDetails["costs"],
+      costNote: costNote.trim() || undefined,
+      thingsToConfirm: orUndefined(lines(thingsToConfirm)) as string[] | undefined,
+      playlist,
+      places: orUndefined(cleanPlaces(places)) as TripPlace[] | undefined,
+      bonus,
+      notes: orUndefined(lines(notes)) as string[] | undefined,
+      budgetTotal: budgetTotal.trim() && Number.isFinite(budget) && budget > 0 ? budget : undefined,
+      expenses: orUndefined(
+        expenses
+          .map((e) => ({ ...e, label: e.label.trim() }))
+          .filter((e) => e.label.length > 0 && e.amount > 0),
+      ) as TripExpense[] | undefined,
+      packing: orUndefined(cleanChecklist(packing)) as TripCheckItem[] | undefined,
+      todos: orUndefined(cleanChecklist(todos)) as TripCheckItem[] | undefined,
+      reservations: orUndefined(
+        reservations
+          .map((r) => ({ ...r, title: r.title.trim() }))
+          .filter((r) => r.title.length > 0),
+      ) as TripReservation[] | undefined,
+      links: orUndefined(
+        links
+          .map((l) => ({ ...l, title: l.title.trim(), url: l.url.trim() }))
+          .filter((l) => l.url.length > 0),
+      ) as TripLink[] | undefined,
+    });
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -213,226 +294,237 @@ export default function TripEditor({ slug }: { slug: string | null }) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl py-6">
+    <div className="mx-auto max-w-3xl py-6">
       <h1 className="text-3xl font-black tracking-tight">
         {editing ? "Edit trip" : "New trip"}
       </h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Build the plan — anyone signed in sees the same trip, so what
-        you save here is what the group sees.
+        Build the plan — anyone signed in sees the same trip, so what you save here is
+        what the group sees.
       </p>
 
-      <form onSubmit={(e) => void handleSave(e)} className="mt-6 space-y-5">
-        <Field label="Trip name">
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className={inputClass}
-            placeholder="e.g. Fortlandia"
-          />
-        </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Start date">
+      <form onSubmit={(e) => void handleSave(e)} className="mt-6 space-y-8">
+        <div className="space-y-5">
+          <Field label="Trip name">
             <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               className={inputClass}
+              placeholder="e.g. Fortlandia"
             />
           </Field>
-          <Field label="End date">
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Start date">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="End date">
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+
+          <Field label="Who's going">
             <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              type="text"
+              value={travelers}
+              onChange={(e) => setTravelers(e.target.value)}
               className={inputClass}
+              placeholder="e.g. Brandon & Melissa, Drew & Darcie"
+            />
+          </Field>
+
+          <Field label="Status">
+            <select
+              value={status}
+              onChange={(e) => {
+                if (isTripStatus(e.target.value)) setStatus(e.target.value);
+              }}
+              className={inputClass}
+            >
+              <option value="planning">Planning</option>
+              <option value="booked">Booked</option>
+              <option value="done">Done</option>
+            </select>
+          </Field>
+
+          <Field label="Tagline">
+            <input
+              type="text"
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+              className={inputClass}
+              placeholder="One line about the trip"
             />
           </Field>
         </div>
 
-        <Field label="Who's going">
-          <input
-            type="text"
-            value={travelers}
-            onChange={(e) => setTravelers(e.target.value)}
-            className={inputClass}
-            placeholder="e.g. Brandon & Melissa, Drew & Darcie"
-          />
-        </Field>
+        <PasteImport
+          onReservation={(reservation) => setReservations((prev) => [...prev, reservation])}
+          onPlaces={(imported) => setPlaces((prev) => [...prev, ...imported])}
+        />
 
-        <Field label="Status">
-          <select
-            value={status}
-            onChange={(e) => {
-              if (isTripStatus(e.target.value)) setStatus(e.target.value);
-            }}
-            className={inputClass}
-          >
-            <option value="planning">Planning</option>
-            <option value="booked">Booked</option>
-            <option value="done">Done</option>
-          </select>
-        </Field>
+        <ReservationsEditor reservations={reservations} onChange={setReservations} />
 
-        <Field label="Tagline">
-          <input
-            type="text"
-            value={tagline}
-            onChange={(e) => setTagline(e.target.value)}
-            className={inputClass}
-            placeholder="One line about the trip"
-          />
-        </Field>
+        <ItineraryEditor days={itinerary} onChange={setItinerary} />
 
-        <Field label="Flights" hint="One flight per line.">
-          <textarea
-            rows={4}
-            value={flights}
-            onChange={(e) => setFlights(e.target.value)}
-            className={areaClass}
-            placeholder={"Thu Apr 22 • Delta EWR 8:15 PM → DTW 10:20 PM"}
-          />
-        </Field>
+        <PlacesEditor places={places} onChange={setPlaces} />
 
-        <Field label="Getting there" hint="One note per line — driving, rental car, distances.">
-          <textarea
-            rows={3}
-            value={travelNotes}
-            onChange={(e) => setTravelNotes(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
+        <ExpensesEditor
+          expenses={expenses}
+          budgetTotal={budgetTotal}
+          onChange={setExpenses}
+          onBudgetChange={setBudgetTotal}
+          travelerNames={parseTravelerNames(travelers)}
+        />
 
-        <Field
-          label="Itinerary"
-          hint="Start each day with “## Day — Title”, then one item per line."
-        >
-          <textarea
-            rows={10}
-            value={itinerary}
-            onChange={(e) => setItinerary(e.target.value)}
-            className={areaClass}
-            placeholder={"## Thursday, April 22 — The Great Escape\n8:15 PM — Fly to Detroit."}
-          />
-        </Field>
+        <ChecklistEditor
+          title="Packing checklist"
+          items={packing}
+          onChange={setPacking}
+          starterButton
+        />
 
-        <Field label="Accommodations" hint="One per line.">
-          <textarea
-            rows={3}
-            value={accommodations}
-            onChange={(e) => setAccommodations(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
+        <ChecklistEditor title="To-do checklist" items={todos} onChange={setTodos} />
 
-        <Field label="Estimated costs" hint="One per line, as “Label: value”.">
-          <textarea
-            rows={5}
-            value={costs}
-            onChange={(e) => setCosts(e.target.value)}
-            className={areaClass}
-            placeholder={"Flights: $1,228 total / $614 per couple"}
-          />
-        </Field>
+        <LinksEditor links={links} onChange={setLinks} />
 
-        <Field label="Cost note">
-          <input
-            type="text"
-            value={costNote}
-            onChange={(e) => setCostNote(e.target.value)}
-            className={inputClass}
-            placeholder="e.g. Planning allowances only, not live quotes."
-          />
-        </Field>
+        <div className="space-y-5">
+          <Field label="Flights" hint="One flight per line.">
+            <textarea
+              rows={4}
+              value={flights}
+              onChange={(e) => setFlights(e.target.value)}
+              className={areaClass}
+              placeholder={"Thu Apr 22 • Delta EWR 8:15 PM → DTW 10:20 PM"}
+            />
+          </Field>
 
-        <Field label="Things to confirm" hint="One per line.">
-          <textarea
-            rows={5}
-            value={thingsToConfirm}
-            onChange={(e) => setThingsToConfirm(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
+          <Field label="Getting there" hint="One note per line — driving, rental car, distances.">
+            <textarea
+              rows={3}
+              value={travelNotes}
+              onChange={(e) => setTravelNotes(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
 
-        <Field label="Playlist title">
-          <input
-            type="text"
-            value={playlistTitle}
-            onChange={(e) => setPlaylistTitle(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Playlist note">
-          <input
-            type="text"
-            value={playlistNote}
-            onChange={(e) => setPlaylistNote(e.target.value)}
-            className={inputClass}
-            placeholder="e.g. TBD — a collaborative road-trip playlist."
-          />
-        </Field>
-        <Field label="Playlist tracks" hint="One track per line.">
-          <textarea
-            rows={3}
-            value={playlistTracks}
-            onChange={(e) => setPlaylistTracks(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
+          <Field label="Accommodations" hint="One per line.">
+            <textarea
+              rows={3}
+              value={accommodations}
+              onChange={(e) => setAccommodations(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
 
-        <Field label="Places to check out" hint="One per line, as “Name — note”.">
-          <textarea
-            rows={6}
-            value={places}
-            onChange={(e) => setPlaces(e.target.value)}
-            className={areaClass}
-            placeholder={"Penny Drip — one of the city's coolest cafes / bars."}
-          />
-        </Field>
+          <Field label="Estimated costs" hint="One per line, as “Label: value”.">
+            <textarea
+              rows={5}
+              value={costs}
+              onChange={(e) => setCosts(e.target.value)}
+              className={areaClass}
+              placeholder={"Flights: $1,228 total / $614 per couple"}
+            />
+          </Field>
 
-        <Field label="Bonus section title" hint="Optional — e.g. a themed side quest.">
-          <input
-            type="text"
-            value={bonusTitle}
-            onChange={(e) => setBonusTitle(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Bonus intro">
-          <textarea
-            rows={3}
-            value={bonusIntro}
-            onChange={(e) => setBonusIntro(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
-        <Field label="Bonus reading" hint="One per line.">
-          <textarea
-            rows={3}
-            value={bonusReading}
-            onChange={(e) => setBonusReading(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
-        <Field label="Bonus places" hint="One per line, as “Name — note”.">
-          <textarea
-            rows={5}
-            value={bonusPlaces}
-            onChange={(e) => setBonusPlaces(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
+          <Field label="Cost note">
+            <input
+              type="text"
+              value={costNote}
+              onChange={(e) => setCostNote(e.target.value)}
+              className={inputClass}
+              placeholder="e.g. Planning allowances only, not live quotes."
+            />
+          </Field>
 
-        <Field label="Notes" hint="One per line.">
-          <textarea
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className={areaClass}
-          />
-        </Field>
+          <Field label="Things to confirm" hint="One per line.">
+            <textarea
+              rows={5}
+              value={thingsToConfirm}
+              onChange={(e) => setThingsToConfirm(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
+
+          <Field label="Playlist title">
+            <input
+              type="text"
+              value={playlistTitle}
+              onChange={(e) => setPlaylistTitle(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Playlist note">
+            <input
+              type="text"
+              value={playlistNote}
+              onChange={(e) => setPlaylistNote(e.target.value)}
+              className={inputClass}
+              placeholder="e.g. TBD — a collaborative road-trip playlist."
+            />
+          </Field>
+          <Field label="Playlist tracks" hint="One track per line.">
+            <textarea
+              rows={3}
+              value={playlistTracks}
+              onChange={(e) => setPlaylistTracks(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
+
+          <Field label="Bonus section title" hint="Optional — e.g. a themed side quest.">
+            <input
+              type="text"
+              value={bonusTitle}
+              onChange={(e) => setBonusTitle(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Bonus intro">
+            <textarea
+              rows={3}
+              value={bonusIntro}
+              onChange={(e) => setBonusIntro(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
+          <Field label="Bonus reading" hint="One per line.">
+            <textarea
+              rows={3}
+              value={bonusReading}
+              onChange={(e) => setBonusReading(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
+          <Field label="Bonus places" hint="One per line, as “Name — note”.">
+            <textarea
+              rows={5}
+              value={bonusPlaces}
+              onChange={(e) => setBonusPlaces(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
+
+          <Field label="Notes" hint="One per line.">
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className={areaClass}
+            />
+          </Field>
+        </div>
 
         {error && (
           <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">

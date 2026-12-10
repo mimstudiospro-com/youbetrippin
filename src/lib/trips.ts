@@ -10,11 +10,17 @@ import type {
 } from "./types";
 
 export type {
+  TripCheckItem,
   TripCost,
   TripDay,
   TripDetails,
+  TripExpense,
   TripInput,
+  TripItineraryEntry,
+  TripItineraryItem,
+  TripLink,
   TripPlace,
+  TripReservation,
   TripRow,
   TripStatus,
 } from "./types";
@@ -106,7 +112,16 @@ export function parseItinerary(text: string): TripDay[] {
 export function unparseItinerary(days: TripDay[] | undefined): string {
   return (days ?? [])
     .map((d) =>
-      [`## ${d.day}${d.title ? ` — ${d.title}` : ""}`, ...d.items].join("\n"),
+      [
+        `## ${d.day}${d.title ? ` — ${d.title}` : ""}`,
+        // Structured items flatten to "time — title" in this legacy
+        // text format; the structured editor is the lossless path.
+        ...d.items.map((item) =>
+          typeof item === "string"
+            ? item
+            : [item.time, item.title].filter(Boolean).join(" — "),
+        ),
+      ].join("\n"),
     )
     .join("\n\n");
 }

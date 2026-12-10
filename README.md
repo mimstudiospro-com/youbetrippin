@@ -14,6 +14,26 @@ Plan trips together. A passcode-gated trip-planning platform at
 4. **Admin area** — change the passcode, and manage the admins list
    (the record of who Hiram has designated as admins).
 
+## Trip planner features
+
+Each trip (all stored in the existing `details` JSONB — no schema
+migration) supports: day-by-day itinerary with times/categories/done
+checks and reordering; a places wishlist with categories, want/visited
+status, interested-name votes, Google/Apple/OpenStreetMap directions,
+and an OpenStreetMap pin map for places with coordinates; reservations
+(flight/lodging/car/activity) sorted upcoming-first; a budget and
+expense tracker with per-person balances and settle-up; packing and
+to-do checklists with assignees and progress; notes and saved links;
+search within the trip; print, JSON export, calendar (.ics) export,
+and copy-summary; starter packing/itinerary templates; paste-to-import
+for confirmation text and place lists (parsed on-device into drafts);
+and offline reading of the last-viewed trip plus a PWA app shell.
+
+Deliberately not included (need accounts/keys or a backend): email
+import, live flight status, booking/price alerts, public
+guides/community, AI features, native apps, and a place-search API —
+manual entry plus map search links cover place lookup instead.
+
 First trip: **Fortlandia** — April 22–26, 2027, Fort Wayne and Detroit
 with Brandon & Melissa O'Larey and Drew & Darcie Kora. The plan is
 transcribed verbatim from Hiram's trip plan; TBDs stay TBD and nothing
