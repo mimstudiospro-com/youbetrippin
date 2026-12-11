@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { itineraryDayNumber, splitItineraryItem } from "../lib/itinerary";
 import {
   asItineraryItem,
@@ -33,7 +33,8 @@ function download(filename: string, content: string, type: string) {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  // Revoking synchronously can cancel the download in some browsers.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** The itinerary as a vertical timeline: one node per day, joined by a
@@ -132,25 +133,58 @@ export default function TripPage({ slug }: { slug: string }) {
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // Latest trip + a serialized save queue: two quick patches (e.g.
+  // ticking two checkboxes) must apply on top of each other and save
+  // in order, not race with a stale closure and lose one change.
+  const tripRef = useRef<TripRow | null>(null);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  function applyTrip(next: TripRow | null) {
+    tripRef.current = next;
+    setTrip(next);
+  }
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    setNotFound(false);
     void fetchTripBySlug(slug)
       .then((found) => {
         if (cancelled) return;
         if (found) {
-          setTrip(found);
+          applyTrip(found);
+          setCachedAt(null);
           cacheTrip(found);
         } else {
-          // Fetch failed or trip is gone: fall back to the last-viewed
-          // copy so the plan is still readable offline.
-          const cached = readCachedTrip(slug);
-          if (cached) {
-            setTrip(cached.trip);
-            setCachedAt(cached.savedAt);
-          } else {
-            setNotFound(true);
-          }
+          setNotFound(true);
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        // Fetch failed: fall back to the last-viewed copy so the plan
+        // is still readable offline; with no cache, say so honestly
+        // instead of "That trip isn't here".
+        const cached = readCachedTrip(slug);
+        if (cached) {
+          applyTrip(cached.trip);
+          setCachedAt(cached.savedAt);
+        } else {
+          setLoadError(
+            err instanceof Error ? err.message : "Couldn't load this trip.",
+          );
         }
       })
       .finally(() => {
@@ -159,34 +193,46 @@ export default function TripPage({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, attempt]);
 
-  /** Optimistically apply a details patch and persist it. */
-  async function patchDetails(patch: Partial<TripDetails>) {
-    if (!trip) return;
-    const previous = trip;
-    const next: TripRow = { ...trip, details: mergeDetails(trip.details, patch) };
-    setTrip(next);
+  /** Optimistically apply a details patch and persist it, serialized
+   * behind any save already in flight. */
+  function patchDetails(patch: Partial<TripDetails>): Promise<void> {
+    const current = tripRef.current;
+    if (!current) return Promise.resolve();
+    const previous = current;
+    const next: TripRow = {
+      ...current,
+      details: mergeDetails(current.details, patch),
+    };
+    applyTrip(next);
     setSaveError(null);
-    try {
-      await updateTrip(trip.id, {
-        name: trip.name,
-        start_date: trip.start_date,
-        end_date: trip.end_date,
-        travelers: trip.travelers,
-        status: trip.status,
-        details: next.details,
-      });
-      cacheTrip(next);
-      setCachedAt(null);
-    } catch (err) {
-      setTrip(previous);
-      setSaveError(
-        err instanceof Error
-          ? `Couldn't save that change: ${err.message}`
-          : "Couldn't save that change.",
-      );
-    }
+    const save = saveQueueRef.current.then(async () => {
+      try {
+        await updateTrip(next.id, {
+          name: next.name,
+          start_date: next.start_date,
+          end_date: next.end_date,
+          travelers: next.travelers,
+          status: next.status,
+          details: next.details,
+        });
+        cacheTrip(next);
+        setCachedAt(null);
+      } catch (err) {
+        // Roll back only when no newer patch has landed on top; a
+        // newer patch's own save carries the merged details anyway.
+        if (tripRef.current === next) applyTrip(previous);
+        setSaveError(
+          err instanceof Error
+            ? `Couldn't save that change: ${err.message}`
+            : "Couldn't save that change.",
+        );
+      }
+    });
+    saveQueueRef.current = save;
+    return save;
   }
 
   async function handleDelete() {
@@ -211,6 +257,25 @@ export default function TripPage({ slug }: { slug: string }) {
 
   if (loading) {
     return <p className="py-16 text-center text-ink-soft">Loading the trip…</p>;
+  }
+
+  if (loadError && !trip) {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-lg font-extrabold">This trip didn&apos;t load</p>
+        <p className="mt-1 text-sm text-ink-soft">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-transparent bg-accent px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-accent-deep"
+        >
+          Try again
+        </button>
+        <a href="#/trips" className="mt-4 block text-sm font-bold text-accent">
+          ← Back to trips
+        </a>
+      </div>
+    );
   }
 
   if (notFound || !trip || !search) {
@@ -318,11 +383,21 @@ export default function TripPage({ slug }: { slug: string }) {
           type="button"
           className={toolbarBtn}
           onClick={() => {
+            if (!navigator.clipboard?.writeText) {
+              setSaveError("Couldn't copy — clipboard access is unavailable here.");
+              return;
+            }
             void navigator.clipboard
               .writeText(tripSummaryText(trip))
               .then(() => {
                 setCopied(true);
-                window.setTimeout(() => setCopied(false), 2000);
+                if (copiedTimerRef.current !== null) {
+                  window.clearTimeout(copiedTimerRef.current);
+                }
+                copiedTimerRef.current = window.setTimeout(
+                  () => setCopied(false),
+                  2000,
+                );
               })
               .catch(() => setSaveError("Couldn't copy — your browser blocked clipboard access."));
           }}

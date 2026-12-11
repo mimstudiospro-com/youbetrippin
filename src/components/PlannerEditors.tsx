@@ -312,8 +312,10 @@ function PlaceSearchAdd({ onAdd }: { onAdd: (place: TripPlace) => void }) {
   useEffect(() => {
     const q = query.trim();
     if (q.length < PLACE_SEARCH_MIN_CHARS) {
+      abortRef.current?.abort();
       setResults([]);
       setSearching(false);
+      setFailed(false);
       return;
     }
     const timer = window.setTimeout(() => {
@@ -336,7 +338,10 @@ function PlaceSearchAdd({ onAdd }: { onAdd: (place: TripPlace) => void }) {
           if (!controller.signal.aborted) setSearching(false);
         });
     }, PLACE_SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [query]);
 
   return (

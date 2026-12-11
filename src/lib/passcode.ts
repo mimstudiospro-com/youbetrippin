@@ -39,12 +39,38 @@ export function isUnlocked(): boolean {
   }
 }
 
-/** Mark this tab unlocked (after a successful passcode check). */
-export function markUnlocked(): void {
+/** sessionStorage key recording HOW this tab unlocked, so an account
+ * session expiring only re-locks tabs the account unlocked — a tab
+ * unlocked with the passcode stays unlocked. */
+export const PASSCODE_SOURCE_KEY = "youbetrippin-unlocked-via";
+export type UnlockSource = "passcode" | "account";
+
+/** Mark this tab unlocked (after a successful passcode check, or an
+ * account sign-in). A passcode unlock is never downgraded to an
+ * account unlock. */
+export function markUnlocked(source: UnlockSource = "passcode"): void {
   try {
     window.sessionStorage.setItem(PASSCODE_SESSION_KEY, "1");
+    const existing = window.sessionStorage.getItem(PASSCODE_SOURCE_KEY);
+    if (source === "passcode" || existing !== "passcode") {
+      window.sessionStorage.setItem(PASSCODE_SOURCE_KEY, source);
+    }
   } catch {
     // Storage unavailable — the unlock just won't survive a reload.
+  }
+}
+
+/** How this tab unlocked, or null when locked / unknown (tabs unlocked
+ * before the source was recorded count as passcode, the safe default
+ * that never locks anyone out). */
+export function unlockSource(): UnlockSource | null {
+  try {
+    if (!isUnlocked()) return null;
+    return window.sessionStorage.getItem(PASSCODE_SOURCE_KEY) === "account"
+      ? "account"
+      : "passcode";
+  } catch {
+    return null;
   }
 }
 
@@ -52,6 +78,7 @@ export function markUnlocked(): void {
 export function markLocked(): void {
   try {
     window.sessionStorage.removeItem(PASSCODE_SESSION_KEY);
+    window.sessionStorage.removeItem(PASSCODE_SOURCE_KEY);
   } catch {
     // Nothing to do.
   }

@@ -4,14 +4,18 @@
    stale-while-revalidate. Cross-origin requests (Supabase, maps,
    Spotify) are never intercepted, so trip data is never cached here —
    the last-viewed trip lives in localStorage instead. */
-const CACHE = "youbetrippin-shell-v1";
+const CACHE = "youbetrippin-shell-v2";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./favicon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      // Cache each shell file independently: one missing file must
+      // not fail the whole install (cache.addAll is atomic).
+      .then((cache) =>
+        Promise.allSettled(SHELL.map((url) => cache.add(url))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -37,11 +41,25 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+          // Only a good response may replace the offline shell — a
+          // 404/500 error page cached here would poison every
+          // offline launch until the next successful visit.
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+          }
           return response;
         })
-        .catch(() => caches.match("./index.html")),
+        .catch(async () => {
+          const cached = await caches.match("./index.html");
+          return (
+            cached ??
+            new Response("YouBeTrippin is offline and no saved copy exists yet.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain" },
+            })
+          );
+        }),
     );
     return;
   }
@@ -56,7 +74,11 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => cached);
+        .catch(
+          () =>
+            cached ??
+            new Response("", { status: 504, statusText: "Offline" }),
+        );
       return cached || network;
     }),
   );

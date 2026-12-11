@@ -187,20 +187,26 @@ export async function updateMemberRole(
   role: TripRole,
   client: SupabaseClient | null = supabase,
 ): Promise<void> {
-  const { error } = await requireClient(client)
+  const { data, error } = await requireClient(client)
     .from("youbetrippin_trip_members")
     .update({ role })
-    .eq("id", memberId);
+    .eq("id", memberId)
+    .select("id")
+    .maybeSingle();
   if (error) throw new Error(error.message);
+  if (!data) throw new Error("That member is no longer on the list — reload.");
 }
 
 export async function removeMember(
   memberId: string,
   client: SupabaseClient | null = supabase,
 ): Promise<void> {
-  const { error } = await requireClient(client)
+  const { data, error } = await requireClient(client)
     .from("youbetrippin_trip_members")
     .delete()
-    .eq("id", memberId);
+    .eq("id", memberId)
+    .select("id")
+    .maybeSingle();
   if (error) throw new Error(error.message);
+  if (!data) throw new Error("That member was already removed.");
 }

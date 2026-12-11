@@ -31,13 +31,23 @@ type FetchFn = (url: string, init?: { signal?: AbortSignal }) => Promise<{
 const defaultFetch: FetchFn = (url, init) => fetch(url, init);
 
 /** In-memory result cache, keyed by normalized query. */
+const PLACE_SEARCH_CACHE_MAX = 50;
+
 export class PlaceSearchCache {
   private map = new Map<string, PlaceSearchResult[]>();
   get(query: string): PlaceSearchResult[] | undefined {
     return this.map.get(normalizeQuery(query));
   }
   set(query: string, results: PlaceSearchResult[]): void {
-    this.map.set(normalizeQuery(query), results);
+    const key = normalizeQuery(query);
+    this.map.delete(key);
+    this.map.set(key, results);
+    // Bounded: a long editing session must not grow this forever.
+    while (this.map.size > PLACE_SEARCH_CACHE_MAX) {
+      const oldest = this.map.keys().next().value;
+      if (oldest === undefined) break;
+      this.map.delete(oldest);
+    }
   }
   get size(): number {
     return this.map.size;
@@ -98,7 +108,16 @@ export function parsePhotonResults(payload: unknown): PlaceSearchResult[] {
     const coords = raw.geometry?.coordinates;
     if (!Array.isArray(coords) || coords.length < 2) continue;
     const [lng, lat] = coords as [unknown, unknown];
-    if (typeof lat !== "number" || typeof lng !== "number") continue;
+    if (
+      typeof lat !== "number" ||
+      typeof lng !== "number" ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 ||
+      Math.abs(lng) > 180
+    ) {
+      continue;
+    }
     const p = raw.properties ?? {};
     const street = joinAddress([
       [str(p["housenumber"]), str(p["street"])].filter(Boolean).join(" ") || undefined,
@@ -129,9 +148,20 @@ export function parseNominatimResults(payload: unknown): PlaceSearchResult[] {
   if (!Array.isArray(payload)) return [];
   const out: PlaceSearchResult[] = [];
   for (const raw of payload as Record<string, unknown>[]) {
+    // Number(null) is 0 — a missing coordinate must not become a
+    // place at 0,0 in the Atlantic.
+    if (typeof raw["lat"] !== "string" && typeof raw["lat"] !== "number") continue;
+    if (typeof raw["lon"] !== "string" && typeof raw["lon"] !== "number") continue;
     const lat = Number(raw["lat"]);
     const lng = Number(raw["lon"]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 ||
+      Math.abs(lng) > 180
+    ) {
+      continue;
+    }
     const display = str(raw["display_name"]) ?? "";
     const name = str(raw["name"]) ?? display.split(",")[0]?.trim();
     if (!name) continue;
@@ -183,9 +213,16 @@ export async function searchPlaces(
   const fetchFn = options.fetchFn ?? defaultFetch;
 
   let results: PlaceSearchResult[] = [];
+  // Only a provider that actually answered may populate the cache:
+  // caching an offline failure as "no results" would suppress the
+  // search for the rest of the session.
+  let answered = false;
   try {
     const res = await fetchFn(photonUrl(query), { signal: options.signal });
-    if (res.ok) results = parsePhotonResults(await res.json());
+    if (res.ok) {
+      answered = true;
+      results = parsePhotonResults(await res.json());
+    }
   } catch (err) {
     if ((err as { name?: string })?.name === "AbortError") throw err;
     results = [];
@@ -193,12 +230,15 @@ export async function searchPlaces(
   if (results.length === 0) {
     try {
       const res = await fetchFn(nominatimUrl(query), { signal: options.signal });
-      if (res.ok) results = parseNominatimResults(await res.json());
+      if (res.ok) {
+        answered = true;
+        results = parseNominatimResults(await res.json());
+      }
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") throw err;
       results = [];
     }
   }
-  options.cache?.set(normalized, results);
+  if (answered) options.cache?.set(normalized, results);
   return results;
 }

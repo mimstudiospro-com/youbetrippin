@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { isUnlocked, markLocked, markUnlocked } from "./lib/passcode";
+import { useEffect, useRef, useState } from "react";
+import { isUnlocked, markLocked, markUnlocked, unlockSource } from "./lib/passcode";
 import { signOutAccount } from "./lib/auth";
 import { claimPendingMemberships } from "./lib/members";
 import { useAccountUser } from "./components/AccountPanels";
@@ -36,11 +36,22 @@ export default function App() {
   // A signed-in account (incl. returning from Google OAuth) also
   // unlocks this tab and claims pending trip invites. The passcode
   // path is untouched and always works on its own.
+  const hadAccountUser = useRef(false);
   useEffect(() => {
     if (accountUser) {
-      markUnlocked();
+      hadAccountUser.current = true;
+      markUnlocked("account");
       setUnlocked(true);
       void claimPendingMemberships();
+    } else if (hadAccountUser.current) {
+      // The account session ended (sign-out elsewhere, expiry). Only
+      // re-lock a tab the ACCOUNT unlocked; a passcode-unlocked tab
+      // stays unlocked — the passcode path is independent.
+      hadAccountUser.current = false;
+      if (unlockSource() === "account") {
+        markLocked();
+        setUnlocked(false);
+      }
     }
   }, [accountUser]);
 

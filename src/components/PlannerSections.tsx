@@ -11,6 +11,7 @@ import {
   mapSearchUrls,
   newId,
   osmEmbedUrl,
+  safeHref,
   settleUp,
   sortReservations,
   toggleInterested,
@@ -103,8 +104,8 @@ export function ReservationsSection({
                 <span className="break-all font-mono text-xs font-bold">#{r.confirmation}</span>
               )}
               {typeof r.cost === "number" && <span>{formatMoney(r.cost)}</span>}
-              {r.link && (
-                <a href={r.link} target="_blank" rel="noreferrer" className="break-all font-bold text-accent">
+              {safeHref(r.link) && (
+                <a href={safeHref(r.link) ?? undefined} target="_blank" rel="noreferrer" className="break-all font-bold text-accent">
                   Manage ↗
                 </a>
               )}
@@ -233,8 +234,8 @@ export function PlacesSection({
                     <span className={chipClass}>
                       {(place.status ?? "want") === "visited" ? "visited ✓" : "want to go"}
                     </span>
-                    {place.link && (
-                      <a href={place.link} target="_blank" rel="noreferrer" className="break-all font-bold text-accent">
+                    {safeHref(place.link) && (
+                      <a href={safeHref(place.link) ?? undefined} target="_blank" rel="noreferrer" className="break-all font-bold text-accent">
                         Website ↗
                       </a>
                     )}
@@ -587,14 +588,20 @@ export function LinksSection({
             <ul className="space-y-1.5">
               {links.map((link, i) => (
                 <li key={i} className="min-w-0 break-words">
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="break-all font-bold text-accent"
-                  >
-                    {link.title || link.url} ↗
-                  </a>
+                  {safeHref(link.url) ? (
+                    <a
+                      href={safeHref(link.url) ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="break-all font-bold text-accent"
+                    >
+                      {link.title || link.url} ↗
+                    </a>
+                  ) : (
+                    <span className="break-all font-bold">
+                      {link.title || link.url}
+                    </span>
+                  )}
                   {link.note && <span> — {link.note}</span>}
                 </li>
               ))}

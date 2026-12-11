@@ -6,6 +6,7 @@
  * be unit-tested in Node; browser storage is guarded.
  */
 import { splitItineraryItem } from "./itinerary";
+import { normalizeTrip } from "./trips";
 import { extractFlightFields, flightRouteLabel } from "./flights";
 import type {
   PlaceStatus,
@@ -880,16 +881,46 @@ export function serializeCachedTrip(trip: TripRow, now: Date = new Date()): stri
 export function parseCachedTrip(raw: string | null): CachedTrip | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<CachedTrip>;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { trip, savedAt } = parsed as Partial<CachedTrip>;
     if (
-      !parsed.trip ||
-      typeof parsed.trip !== "object" ||
-      typeof parsed.trip.slug !== "string" ||
-      typeof parsed.savedAt !== "string"
+      !trip ||
+      typeof trip !== "object" ||
+      typeof trip.slug !== "string" ||
+      trip.slug.length === 0 ||
+      typeof savedAt !== "string" ||
+      Number.isNaN(new Date(savedAt).getTime())
     ) {
       return null;
     }
-    return { trip: parsed.trip as TripRow, savedAt: parsed.savedAt };
+    // Run the cached copy through the same sanitizer as a live row:
+    // a corrupted or old-shape cache must not crash the offline view.
+    return {
+      trip: normalizeTrip(trip as unknown as Record<string, unknown>),
+      savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A user-entered link is only rendered as an href when it is a plain
+ * http(s) or mailto URL. Anything else (javascript:, data:, a bare
+ * word) returns null and renders as text — React throws on
+ * javascript: hrefs, which would crash the whole trip page.
+ */
+export function safeHref(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" ||
+      url.protocol === "http:" ||
+      url.protocol === "mailto:"
+      ? trimmed
+      : null;
   } catch {
     return null;
   }
@@ -905,7 +936,9 @@ export function cacheTrip(trip: TripRow): void {
 
 export function readCachedTrip(slug: string): CachedTrip | null {
   try {
-    return parseCachedTrip(localStorage.getItem(cacheKey(slug)));
+    const cached = parseCachedTrip(localStorage.getItem(cacheKey(slug)));
+    // A cache entry that somehow holds a different trip is ignored.
+    return cached && cached.trip.slug === slug ? cached : null;
   } catch {
     return null;
   }

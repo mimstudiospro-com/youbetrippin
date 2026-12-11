@@ -119,11 +119,16 @@ export default function TripEditor({ slug }: { slug: string | null }) {
   const [links, setLinks] = useState<TripLink[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!editing || !slug) return;
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    setNotFound(false);
     void fetchTripBySlug(slug)
       .then((trip) => {
         if (cancelled) return;
@@ -163,13 +168,22 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         setReservations(d.reservations ?? []);
         setLinks(d.links ?? []);
       })
+      .catch((err: unknown) => {
+        // A failed load must never present a blank editor: saving it
+        // would overwrite the real trip (or create a duplicate).
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Couldn't load this trip.",
+          );
+        }
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [editing, slug]);
+  }, [editing, slug, attempt]);
 
   function buildDetails(): TripDetails {
     const orUndefined = <T,>(value: T[] | string): T[] | string | undefined =>
@@ -266,7 +280,8 @@ export default function TripEditor({ slug }: { slug: string | null }) {
         status,
         details: buildDetails(),
       };
-      if (editing && tripId) {
+      if (editing) {
+        if (!tripId) throw new Error("This trip hasn't loaded yet — try again.");
         await updateTrip(tripId, input);
         window.location.hash = `#/trip/${slug}`;
       } else {
@@ -282,6 +297,27 @@ export default function TripEditor({ slug }: { slug: string | null }) {
 
   if (loading) {
     return <p className="py-16 text-center text-ink-soft">Loading the trip…</p>;
+  }
+
+  if (loadError) {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-lg font-extrabold">This trip didn&apos;t load</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          {loadError} Nothing was changed.
+        </p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-transparent bg-accent px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-accent-deep"
+        >
+          Try again
+        </button>
+        <a href="#/trips" className="mt-4 block text-sm font-bold text-accent">
+          ← Back to trips
+        </a>
+      </div>
+    );
   }
 
   if (notFound) {

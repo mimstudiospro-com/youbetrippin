@@ -10,7 +10,11 @@ import { AccountSignIn } from "./AccountPanels";
  * passcode for the group.
  */
 export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
-  const [mode, setMode] = useState<"loading" | "setup" | "signin" | "unconfigured">("loading");
+  const [mode, setMode] = useState<
+    "loading" | "setup" | "signin" | "unconfigured" | "error"
+  >("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -22,17 +26,26 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
       setMode("unconfigured");
       return;
     }
+    setMode("loading");
     void fetchPasscodeHash()
       .then((hash) => {
         if (!cancelled) setMode(hash ? "signin" : "setup");
       })
-      .catch(() => {
-        if (!cancelled) setMode("unconfigured");
+      .catch((err: unknown) => {
+        // A failed fetch is NOT first-run setup and NOT "unconfigured":
+        // show the error with a retry, and never offer to set a new
+        // passcode over the group's existing one.
+        if (!cancelled) {
+          setLoadError(
+            err instanceof Error ? err.message : "Couldn't load sign-in.",
+          );
+          setMode("error");
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +61,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
         setError("That passcode didn't work — try again.");
         return;
       }
-      markUnlocked();
+      markUnlocked("passcode");
       onUnlock();
       window.location.hash = "#/trips";
     } catch (err) {
@@ -72,7 +85,7 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
     setBusy(true);
     try {
       await setPasscode(code);
-      markUnlocked();
+      markUnlocked("passcode");
       onUnlock();
       window.location.hash = "#/trips";
     } catch (err) {
@@ -84,6 +97,26 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
 
   if (mode === "loading") {
     return <p className="py-16 text-center text-ink-soft">Loading…</p>;
+  }
+
+  if (mode === "error") {
+    return (
+      <div className="mx-auto max-w-md py-10">
+        <h1 className="break-words text-[clamp(1.375rem,5vw,1.5rem)] font-black leading-tight">Sign-in didn&apos;t load</h1>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          {loadError ?? "Couldn't reach the trip data."} Your passcode
+          has not changed — try again when you&apos;re back online.
+        </p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white hover:bg-accent-deep"
+        >
+          Try again
+        </button>
+        <AccountSignIn onUnlock={onUnlock} />
+      </div>
+    );
   }
 
   if (mode === "unconfigured") {

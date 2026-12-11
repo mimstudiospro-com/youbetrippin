@@ -32,11 +32,16 @@ export function useAccountUser(): AccountUser | null {
   const [user, setUser] = useState<AccountUser | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void getAccountUser().then((found) => {
-      if (!cancelled) setUser(found);
-    });
+    // An auth event (sign-in/out, expiry) is newer than the initial
+    // getSession snapshot; the stale snapshot must not resurrect a
+    // signed-out account.
+    let sawAuthEvent = false;
     const unsubscribe = onAccountChange((next) => {
+      sawAuthEvent = true;
       if (!cancelled) setUser(next);
+    });
+    void getAccountUser().then((found) => {
+      if (!cancelled && !sawAuthEvent) setUser(found);
     });
     return () => {
       cancelled = true;
@@ -61,7 +66,7 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
   const [busy, setBusy] = useState(false);
 
   async function afterSignIn() {
-    markUnlocked();
+    markUnlocked("account");
     onUnlock();
     await claimPendingMemberships();
     window.location.hash = "#/trips";
@@ -113,7 +118,7 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
             type="button"
             className={smallBtn}
             onClick={() => {
-              markUnlocked();
+              markUnlocked("account");
               onUnlock();
               window.location.hash = "#/trips";
             }}
@@ -182,12 +187,13 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
             onClick={() => {
               setError(null);
               setBusy(true);
-              void signInWithGoogle().catch((err: unknown) => {
-                setBusy(false);
-                setError(
-                  err instanceof Error ? err.message : "Google sign-in failed.",
-                );
-              });
+              void signInWithGoogle()
+                .catch((err: unknown) => {
+                  setError(
+                    err instanceof Error ? err.message : "Google sign-in failed.",
+                  );
+                })
+                .finally(() => setBusy(false));
             }}
           >
             Continue with Google
@@ -243,6 +249,7 @@ export function MembersPanel({ slug }: { slug: string }) {
 
   useEffect(() => {
     let cancelled = false;
+    setResult(null);
     void (async () => {
       if (user) await claimPendingMemberships();
       const found = await fetchTripMembers(slug, user);

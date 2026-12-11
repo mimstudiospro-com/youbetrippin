@@ -1,4 +1,5 @@
-import { supabase, supabaseConfigured } from "./supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "./supabase";
 import { sha256Hex } from "./passcode";
 
 /**
@@ -17,30 +18,54 @@ import { sha256Hex } from "./passcode";
 export const PASSCODE_HASH_KEY = "passcode_hash";
 export const ADMINS_KEY = "admins";
 
-/** The stored passcode hash, or null when no passcode is set yet
- * (first run) or when the table does not exist yet. */
-export async function fetchPasscodeHash(): Promise<string | null> {
-  if (!supabaseConfigured || !supabase) return null;
-  const { data, error } = await supabase
+/**
+ * The stored passcode hash, or null ONLY when no passcode is set yet
+ * (first run). A failed fetch (offline, table missing, unreadable
+ * value) THROWS — it must never look like "no passcode set", or the
+ * sign-in page would offer first-run setup and let anyone replace
+ * the group's passcode.
+ */
+export async function fetchPasscodeHash(
+  client: SupabaseClient | null = supabase,
+): Promise<string | null> {
+  if (!client) return null;
+  const { data, error } = await client
     .from("youbetrippin_settings")
     .select("value")
     .eq("key", PASSCODE_HASH_KEY)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) {
+    throw new Error(
+      "Couldn't reach the trip data to check the passcode — check your connection and try again.",
+    );
+  }
+  if (!data) return null;
   const value = (data as { value?: unknown }).value;
-  return typeof value === "string" && value.length > 0 ? value : null;
+  if (typeof value !== "string" || !/^[0-9a-f]{64}$/i.test(value.trim())) {
+    throw new Error(
+      "The stored passcode setting is unreadable — an admin needs to reset it.",
+    );
+  }
+  return value.trim().toLowerCase();
 }
 
 /** The admins list, or ["Hiram"] when the row is missing (the
- * default — Hiram is the admin who set the site up). */
-export async function fetchAdmins(): Promise<string[]> {
-  if (!supabaseConfigured || !supabase) return ["Hiram"];
-  const { data, error } = await supabase
+ * default — Hiram is the admin who set the site up). A failed fetch
+ * THROWS: silently defaulting would let the next save overwrite the
+ * real admins list with just ["Hiram", …]. */
+export async function fetchAdmins(
+  client: SupabaseClient | null = supabase,
+): Promise<string[]> {
+  if (!client) return ["Hiram"];
+  const { data, error } = await client
     .from("youbetrippin_settings")
     .select("value")
     .eq("key", ADMINS_KEY)
     .maybeSingle();
-  if (error || !data) return ["Hiram"];
+  if (error) {
+    throw new Error("Couldn't load the admins list — check your connection and try again.");
+  }
+  if (!data) return ["Hiram"];
   const value = (data as { value?: unknown }).value;
   if (typeof value !== "string") return ["Hiram"];
   try {
@@ -60,7 +85,7 @@ export async function fetchAdmins(): Promise<string[]> {
 
 /** Write one settings row (upsert). Throws with a readable message. */
 async function setSetting(key: string, value: string): Promise<void> {
-  if (!supabaseConfigured || !supabase) {
+  if (!supabase) {
     throw new Error("Settings are not connected yet — the site setup is not finished.");
   }
   const { error } = await supabase
@@ -88,9 +113,14 @@ export async function setAdmins(names: string[]): Promise<void> {
   await setSetting(ADMINS_KEY, JSON.stringify(clean));
 }
 
-/** True when the entered code matches the stored hash. */
-export async function checkPasscode(code: string): Promise<boolean> {
-  const stored = await fetchPasscodeHash();
+/** True when the entered code matches the stored hash. Throws when
+ * the stored hash cannot be fetched, so "offline" is never reported
+ * as "wrong passcode". */
+export async function checkPasscode(
+  code: string,
+  client: SupabaseClient | null = supabase,
+): Promise<boolean> {
+  const stored = await fetchPasscodeHash(client);
   if (!stored) return false;
   const entered = await sha256Hex(code.trim());
   return entered === stored;

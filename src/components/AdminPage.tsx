@@ -25,12 +25,24 @@ export default function AdminPage() {
   const [passError, setPassError] = useState<string | null>(null);
   const [passMsg, setPassMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adminsLoaded, setAdminsLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void fetchAdmins()
       .then((list) => {
-        if (!cancelled) setAdminsState(list);
+        if (!cancelled) {
+          setAdminsState(list);
+          setAdminsLoaded(true);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setAdminError(
+            err instanceof Error
+              ? err.message
+              : "Couldn't load the admins list.",
+          );
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -197,7 +209,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => handleRemoveAdmin(name)}
-                disabled={busy || admins.length <= 1}
+                disabled={busy || !adminsLoaded || admins.length <= 1}
                 className="inline-flex min-h-10 shrink-0 items-center text-sm font-bold text-red-700 hover:text-red-900 disabled:opacity-40"
               >
                 Remove
@@ -215,7 +227,7 @@ export default function AdminPage() {
           />
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || !adminsLoaded}
             className="inline-flex min-h-[2.875rem] shrink-0 items-center justify-center rounded-full border border-transparent bg-accent px-5 py-2.5 text-center text-sm font-bold text-white hover:bg-accent-deep disabled:opacity-50"
           >
             Add
