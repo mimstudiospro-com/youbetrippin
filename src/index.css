@@ -85,6 +85,40 @@ iframe {
   animation: rise 400ms ease-out both;
 }
 
+/* Motion upgrade: hero/section reveals. Content is visible by
+   default — .motion-reveal is only added from JS (see Reveal.tsx)
+   when motion is allowed, so no-JS / reduced-motion / a failed
+   observer can never leave content hidden. Transform + opacity
+   only; no layout properties, no will-change. */
+.motion-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.motion-reveal-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Reduced motion: everything rests visible and still, including the
+   older .rise entrance, which previously had no opt-out. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .motion-reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Print: clean trip sheet — no chrome, no controls, sections intact. */
 @media print {
   .no-print {
