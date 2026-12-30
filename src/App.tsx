@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isUnlocked, markLocked, markUnlocked, unlockSource } from "./lib/passcode";
-import { signOutAccount } from "./lib/auth";
+import { onPasswordRecovery, signOutAccount } from "./lib/auth";
 import { claimPendingMemberships } from "./lib/members";
 import { useAccountUser } from "./components/AccountPanels";
 import { parseHash } from "./lib/routes";
@@ -54,6 +54,18 @@ export default function App() {
       }
     }
   }, [accountUser]);
+
+  // A forgot-password email link lands on the site root; route to
+  // the sign-in page, where the set-new-password form lives.
+  useEffect(
+    () =>
+      onPasswordRecovery(() => {
+        if (window.location.hash !== "#/signin") {
+          window.location.hash = "#/signin";
+        }
+      }),
+    [],
+  );
 
   useEffect(() => {
     const onHash = () => {

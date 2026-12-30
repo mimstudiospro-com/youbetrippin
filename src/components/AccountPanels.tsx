@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  clearPasswordRecovery,
   getAccountUser,
   onAccountChange,
+  onPasswordRecovery,
+  requestPasswordReset,
   signInWithGoogle,
   signInWithPassword,
   signOutAccount,
   signUpWithPassword,
+  updatePassword,
 } from "../lib/auth";
 import type { AccountUser } from "../lib/auth";
 import {
@@ -64,6 +68,13 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+
+  // Arrived via a forgot-password email link: show the
+  // set-new-password form (the recovery session is already signed
+  // in, so this must take precedence over the signed-in view).
+  useEffect(() => onPasswordRecovery(() => setRecovering(true)), []);
 
   async function afterSignIn() {
     markUnlocked("account");
@@ -99,6 +110,47 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
     }
   }
 
+  async function handleForgotPassword() {
+    setError(null);
+    setNotice(null);
+    if (!email.trim()) {
+      setError("Enter your account email above first, then tap Forgot password.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await requestPasswordReset(email);
+      setNotice(
+        "If an account exists for that email, a reset link is on its " +
+          "way — check your inbox. It also works if you signed up " +
+          "with Google and never set a password. The passcode above " +
+          "works either way.",
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't send the reset email.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSetNewPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await updatePassword(newPassword);
+      clearPasswordRecovery();
+      setRecovering(false);
+      setNewPassword("");
+      await afterSignIn();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't set the new password.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!supabaseConfigured) return null;
 
   return (
@@ -109,7 +161,39 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
         mimstudiospro.com) adds your name and role — owner, editor, or
         viewer — to trips you&apos;re invited to.
       </p>
-      {user ? (
+      {recovering ? (
+        <form
+          onSubmit={(e) => void handleSetNewPassword(e)}
+          className="mt-4 space-y-3"
+        >
+          <p className="text-sm font-semibold text-ink">
+            Set a new password for your account.
+          </p>
+          <label className="block">
+            <span className="text-sm font-bold">New password</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className={`${inputClass} mt-1`}
+              placeholder="New account password"
+            />
+          </label>
+          {error && (
+            <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={busy || !newPassword}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50"
+          >
+            {busy ? "Working…" : "Set new password"}
+          </button>
+        </form>
+      ) : user ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <span className="min-w-0 break-all text-sm font-bold">
             Signed in as {user.email}
@@ -135,12 +219,43 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
         </div>
       ) : (
         <>
+          {/* Google first: the shared mimstudiospro.com account is
+              often Google-only (no password), so this is the path
+              that works for most people — not buried under the
+              email/password form. */}
+          <button
+            type="button"
+            className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full border border-transparent bg-accent px-6 py-3 text-center text-base font-bold text-white hover:bg-accent-deep disabled:opacity-50"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setNotice(null);
+              setBusy(true);
+              void signInWithGoogle()
+                .catch((err: unknown) => {
+                  setError(
+                    err instanceof Error ? err.message : "Google sign-in failed.",
+                  );
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            Continue with Google
+          </button>
+          <p className="mt-4 flex items-center gap-3 text-center text-xs font-bold uppercase tracking-wide text-ink-faint">
+            <span className="h-px flex-1 bg-line" aria-hidden="true" />
+            or with email
+            <span className="h-px flex-1 bg-line" aria-hidden="true" />
+          </p>
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
             <label className="block">
               <span className="text-sm font-bold">Email</span>
               <input
                 type="email"
+                autoCapitalize="none"
+                autoCorrect="off"
                 autoComplete="email"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className={`${inputClass} mt-1`}
@@ -180,24 +295,18 @@ export function AccountSignIn({ onUnlock }: { onUnlock: () => void }) {
                   : "Create account"}
             </button>
           </form>
-          <button
-            type="button"
-            className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line bg-panel px-6 py-3 text-center text-base font-bold hover:border-accent disabled:opacity-50"
-            disabled={busy}
-            onClick={() => {
-              setError(null);
-              setBusy(true);
-              void signInWithGoogle()
-                .catch((err: unknown) => {
-                  setError(
-                    err instanceof Error ? err.message : "Google sign-in failed.",
-                  );
-                })
-                .finally(() => setBusy(false));
-            }}
-          >
-            Continue with Google
-          </button>
+          {mode === "signin" && (
+            <p className="mt-3 text-center text-sm text-ink-faint">
+              <button
+                type="button"
+                className="font-bold text-accent disabled:opacity-50"
+                disabled={busy}
+                onClick={() => void handleForgotPassword()}
+              >
+                Forgot password?
+              </button>
+            </p>
+          )}
           <p className="mt-3 text-center text-sm text-ink-faint">
             {mode === "signin" ? (
               <>

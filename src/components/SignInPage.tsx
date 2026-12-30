@@ -147,7 +147,10 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
             <span className="text-sm font-bold">Passcode</span>
             <input
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
               autoComplete="off"
+              spellCheck={false}
               value={code}
               onChange={(e) => setCode(e.target.value)}
               className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
@@ -158,7 +161,10 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
             <span className="text-sm font-bold">Confirm passcode</span>
             <input
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
               autoComplete="off"
+              spellCheck={false}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"
@@ -194,7 +200,10 @@ export default function SignInPage({ onUnlock }: { onUnlock: () => void }) {
           <span className="text-sm font-bold">Passcode</span>
           <input
             type="text"
+            autoCapitalize="none"
+            autoCorrect="off"
             autoComplete="off"
+            spellCheck={false}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-3 text-base outline-none focus:border-accent"

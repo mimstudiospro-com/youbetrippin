@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sharedAuthStorage } from "../integrations/supabase/sharedCookieStorage";
 
 /** Strip whitespace and one pair of surrounding quotes (a value copied
  * from a .env file with its quotes baked in broke a live site before). */
@@ -67,6 +68,15 @@ function createSupabase(): SupabaseClient | null {
         detectSessionInUrl: true,
         flowType: "pkce",
         autoRefreshToken: true,
+        // Shared SSO: on *.mimstudiospro.com the session lives in a
+        // Domain=.mimstudiospro.com cookie (byte-identical adapter
+        // from mimstudiospro.com/lang/terp — see mim-forge
+        // references/sso-architecture.md), so signing in on the main
+        // site carries over here and vice versa. Off production hosts
+        // it falls back to the preview/local storage. This site uses
+        // the shared main project, so it may join; own-project sites
+        // (CongHub etc.) must never import this adapter.
+        storage: sharedAuthStorage(),
       },
     });
   } catch {

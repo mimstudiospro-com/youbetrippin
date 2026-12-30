@@ -89,9 +89,17 @@ keeps casual visitors out. Don't put anything sensitive in a trip.
 
    Email/password sign-in needs no redirect entry. Sign-up behavior
    (email confirmation on/off) follows the main project's existing
-   Auth settings. Sessions persist in the browser
-   (`persistSession: true`, PKCE flow) and unlock the tab like the
-   passcode does; the passcode path never depends on an account.
+   Auth settings. Forgot-password reset links return to the same
+   root target above, so the allowlist entry covers them too.
+   Sessions persist (`persistSession: true`, PKCE flow) and unlock
+   the tab like the passcode does; the passcode path never depends
+   on an account. On `*.mimstudiospro.com` the session is stored in
+   the shared `Domain=.mimstudiospro.com` cookie (byte-identical
+   `src/integrations/supabase/sharedCookieStorage.ts` +
+   `previewAuthStorage.ts` from mimstudiospro.com/lang/terp; see
+   mim-forge `references/sso-architecture.md`), so signing in on the
+   main site carries over here and vice versa. Keep those two files
+   identical across participating repos.
 
 ### AI suggestions Edge Function (optional, not wired to UI)
 

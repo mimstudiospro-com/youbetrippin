@@ -147,7 +147,10 @@ export default function AdminPage() {
             <span className="text-sm font-bold">Current passcode</span>
             <input
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
               autoComplete="off"
+              spellCheck={false}
               value={currentCode}
               onChange={(e) => setCurrentCode(e.target.value)}
               className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
@@ -157,7 +160,10 @@ export default function AdminPage() {
             <span className="text-sm font-bold">New passcode</span>
             <input
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
               autoComplete="off"
+              spellCheck={false}
               value={nextCode}
               onChange={(e) => setNextCode(e.target.value)}
               className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"
@@ -167,7 +173,10 @@ export default function AdminPage() {
             <span className="text-sm font-bold">Confirm new passcode</span>
             <input
               type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
               autoComplete="off"
+              spellCheck={false}
               value={nextConfirm}
               onChange={(e) => setNextConfirm(e.target.value)}
               className="mt-1 min-w-0 w-full max-w-full rounded-xl border border-line bg-panel px-4 py-2.5 text-base outline-none focus:border-accent"

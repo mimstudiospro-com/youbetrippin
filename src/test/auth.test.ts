@@ -3,10 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   getAccountUser,
   oauthRedirectUrl,
+  onPasswordRecovery,
+  passwordSignInErrorMessage,
+  requestPasswordReset,
   signInWithGoogle,
   signInWithPassword,
   signUpWithPassword,
   toAccountUser,
+  updatePassword,
 } from "../lib/auth";
 
 /** Minimal fake of the Supabase auth surface lib/auth.ts touches. */
@@ -48,7 +52,9 @@ describe("optional account auth (main-site Supabase project)", () => {
     expect(user).toEqual({ id: "u1", email: "hiram@example.com" });
   });
 
-  it("surfaces sign-in errors instead of pretending", async () => {
+  it("turns invalid-credentials into Google/forgot-password guidance", async () => {
+    // The shared account may be Google-only (no password ever set):
+    // the bare Supabase error sends people in circles.
     const client = fakeClient({
       signInWithPassword: async () => ({
         data: { user: null },
@@ -57,7 +63,70 @@ describe("optional account auth (main-site Supabase project)", () => {
     });
     await expect(
       signInWithPassword("a@b.com", "wrong", client),
-    ).rejects.toThrow("Invalid login credentials");
+    ).rejects.toThrow(/Continue with Google/);
+    await expect(
+      signInWithPassword("a@b.com", "wrong", client),
+    ).rejects.toThrow(/Forgot password/);
+    expect(passwordSignInErrorMessage("Email not confirmed")).toBe(
+      "Email not confirmed",
+    );
+  });
+
+  it("requests a password reset returning to this site's root", async () => {
+    const reset = vi.fn(async () => ({ data: {}, error: null }));
+    await requestPasswordReset(
+      "  Hiram@Example.com ",
+      fakeClient({ resetPasswordForEmail: reset }),
+    );
+    expect(reset).toHaveBeenCalledWith("hiram@example.com", {
+      redirectTo: oauthRedirectUrl(),
+    });
+    const failing = fakeClient({
+      resetPasswordForEmail: async () => ({
+        data: {},
+        error: { message: "rate limited" },
+      }),
+    });
+    await expect(requestPasswordReset("a@b.com", failing)).rejects.toThrow(
+      "rate limited",
+    );
+    await expect(requestPasswordReset("a@b.com", null)).rejects.toThrow(
+      "not connected",
+    );
+  });
+
+  it("sets a new password on the recovery session and surfaces errors", async () => {
+    const updateUser = vi.fn(async () => ({ data: {}, error: null }));
+    await updatePassword("new-secret", fakeClient({ updateUser }));
+    expect(updateUser).toHaveBeenCalledWith({ password: "new-secret" });
+    const failing = fakeClient({
+      updateUser: async () => ({
+        data: {},
+        error: { message: "Password should be at least 6 characters" },
+      }),
+    });
+    await expect(updatePassword("short", failing)).rejects.toThrow(
+      "at least 6",
+    );
+  });
+
+  it("only fires the recovery callback on PASSWORD_RECOVERY", () => {
+    let handler: ((event: string) => void) | undefined;
+    const unsubscribe = vi.fn();
+    const client = fakeClient({
+      onAuthStateChange: (cb: (event: string) => void) => {
+        handler = cb;
+        return { data: { subscription: { unsubscribe } } };
+      },
+    });
+    const callback = vi.fn();
+    const off = onPasswordRecovery(callback, client);
+    handler?.("SIGNED_IN");
+    expect(callback).not.toHaveBeenCalled();
+    handler?.("PASSWORD_RECOVERY");
+    expect(callback).toHaveBeenCalledTimes(1);
+    off();
+    expect(unsubscribe).toHaveBeenCalled();
   });
 
   it("reports when sign-up needs email confirmation (no session yet)", async () => {
